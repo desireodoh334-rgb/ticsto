@@ -1,0 +1,7 @@
+.narrow {
+  max-width: 440px;
+}
+
+.fields {
+  margin-top: var(--space-4);
+}

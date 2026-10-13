@@ -12,7 +12,7 @@ Status: ⏳ waiting on you · ✅ done · 💤 not needed yet
 |---|---|---|---|---|
 | 2.1 | MongoDB database (local install, or a free MongoDB Atlas cluster). Needed to run the app yourself; the automated tests use a temporary database. | `MONGO_URI` | `server/.env` | ⏳ |
 | 2.2 | A long random string for signing logins. Generate it on your machine: `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"`. The server refuses to start without it. | `JWT_SECRET` | `server/.env` | ⏳ |
-| 2.6 | The first admin account. After 2.1 and 2.2, run `npm run create-admin` in `server/` and type the password in your terminal. | — | your terminal | ⏳ |
+| 2.6 | The first admin account. After 2.1 and 2.2, run `npm run create-admin` in `server/` and type the password in your terminal (it is hidden and never saved to a file). Optional: set a default email. | `ADMIN_EMAIL` (optional) | `server/.env` | ⏳ |
 | 3.1 | Decision: which countries sellers can be in at launch (decides payout currencies). | — | answer in chat | ⏳ |
 | 3.2 | Decision: what a seller must provide for approval: business name and phone only, or also an ID or business registration document? | — | answer in chat | ⏳ |
 | 3.4 | Cloudinary account (free tier) for shop logos, banners and product photos. Dashboard → API Keys. | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | `server/.env` | ⏳ before step 3 |
