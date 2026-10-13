@@ -6,6 +6,8 @@ Stack: MongoDB, Express, React (Vite), Node. Code lives in `server/` and `client
 
 ## Running locally
 
+What we still need from the client (keys, accounts, decisions) is tracked in [NEEDS.md](NEEDS.md).
+
 Requires Node 20+ (developed on Node 26) and a MongoDB database.
 
 ### Server (API)
@@ -46,6 +48,17 @@ White and red. All colors are defined once as CSS variables in `client/src/style
 
 Run `npm run check:colors` in `client/` to catch hard-coded colors outside `tokens.css`.
 
+## Client pages
+
+Routes are in `client/src/routes/AppRoutes.jsx` (React Router). Areas and their side-nav links are in `client/src/routes/areas.js`:
+
+- Public: `/`, `/products`, `/products/:slug`, `/shops/:slug`, `/cart`, `/checkout`, `/login`, `/register`
+- Buyer: `/account`, `/account/orders`, `/account/profile`
+- Seller: `/seller`, `/seller/shop`, `/seller/products`, `/seller/orders`, `/seller/payouts`
+- Admin: `/admin`, `/admin/shops`, `/admin/products`, `/admin/orders`, `/admin/payouts`, `/admin/disputes`, `/admin/reports`
+
+Pages not built yet show a `PageShell` saying which roadmap step builds them.
+
 ## Business rules (config)
 
 Set in `server/.env`, with defaults in `server/src/config/business.js`:
@@ -70,6 +83,7 @@ Key decisions:
 - [x] Express app with MongoDB connection and `GET /api/health`
 - [x] Minimal Vite + React client
 - [x] Design tokens, global styles, layout (header, footer, container) and home page
+- [x] Routing and page shells for buyer, seller and admin areas
 - [ ] Auth (register, login, roles)
 - [ ] Shops and seller approval
 - [ ] Products, categories, search

@@ -1,11 +1,13 @@
+import { NavLink } from 'react-router';
 import Container from './Container.jsx';
 import Logo from './Logo.jsx';
 import styles from './Header.module.css';
 
-// Section links on the home page until real routes exist.
 const NAV_LINKS = [
-  { href: '#how-it-works', label: 'How it works' },
-  { href: '#sell', label: 'Sell on TICSTO' },
+  { to: '/products', label: 'Shop' },
+  { to: '/seller', label: 'Sell on TICSTO' },
+  { to: '/cart', label: 'Cart' },
+  { to: '/login', label: 'Sign in' },
 ];
 
 export default function Header() {
@@ -16,10 +18,10 @@ export default function Header() {
         <nav aria-label="Main">
           <ul className={styles.nav}>
             {NAV_LINKS.map((link) => (
-              <li key={link.href}>
-                <a href={link.href} className={styles.link}>
+              <li key={link.to}>
+                <NavLink to={link.to} className={styles.link}>
                   {link.label}
-                </a>
+                </NavLink>
               </li>
             ))}
           </ul>
