@@ -1,8 +1,10 @@
+import Layout from './components/layout/Layout.jsx';
+import HomePage from './features/home/HomePage.jsx';
+
 export default function App() {
   return (
-    <main>
-      <h1>TICSTO</h1>
-      <p>Marketplace coming soon.</p>
-    </main>
+    <Layout>
+      <HomePage />
+    </Layout>
   );
 }

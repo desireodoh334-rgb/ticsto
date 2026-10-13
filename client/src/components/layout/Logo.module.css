@@ -1,0 +1,11 @@
+.logo {
+  color: var(--color-brand);
+  font-size: var(--font-size-xl);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+}
+
+.logo:hover {
+  color: var(--color-brand-hover);
+}
