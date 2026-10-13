@@ -33,6 +33,10 @@ Status: ⏳ waiting on you · ✅ done · 💤 not needed yet
 |---|---|---|---|
 | A.1 | TICSTO logo (SVG preferred). Until then the header shows a red "TICSTO" wordmark. | send the file, it goes in `client/public/` | 💤 optional |
 
+## Working agreement
+
+- After every step, Claude sends a copyable build report (what was built, files, how to run and check it) and a zip of the code.
+
 ## Decisions made
 
 Approved by you on 2026-10-13. Ask before changing any of these.
