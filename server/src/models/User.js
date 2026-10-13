@@ -1,0 +1,33 @@
+import mongoose from 'mongoose';
+import { addressSchema, countryCode, currencyCode } from './shared.js';
+
+export const USER_ROLES = ['buyer', 'seller', 'admin'];
+
+const userSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 120 },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    passwordHash: { type: String, required: true, select: false },
+    phone: { type: String, trim: true },
+    country: countryCode(),
+    preferredCurrency: currencyCode({ default: 'USD' }),
+
+    // Sellers can also buy. A user becomes 'seller' when an admin approves their Shop.
+    role: { type: String, enum: USER_ROLES, default: 'buyer' },
+
+    addresses: [addressSchema],
+    emailVerified: { type: Boolean, default: false },
+    isActive: { type: Boolean, default: true },
+  },
+  {
+    timestamps: true,
+    toJSON: {
+      transform(_doc, ret) {
+        delete ret.passwordHash;
+        return ret;
+      },
+    },
+  }
+);
+
+export const User = mongoose.model('User', userSchema);

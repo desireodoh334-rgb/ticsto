@@ -1,0 +1,78 @@
+import mongoose from 'mongoose';
+import { cents, currencyCode } from './shared.js';
+
+// Double-entry ledger: every money movement is written as entries sharing a
+// transactionId, and for each transactionId total debits must equal total credits.
+// Entries are append-only — corrections are new entries, never edits.
+
+export const LEDGER_ACCOUNTS = [
+  'buyer_payments', // money received from buyers via Flutterwave
+  'escrow', // held on behalf of sellers until release
+  'seller_payable', // released, waiting to be paid out
+  'seller_paid', // sent to sellers
+  'platform_revenue', // TICSTO commission
+  'processor_fees', // Flutterwave fees
+  'fx_adjustments', // FX difference absorbed by TICSTO
+  'refunds', // returned to buyers
+];
+
+export const LEDGER_ENTRY_TYPES = [
+  'payment_received',
+  'escrow_hold',
+  'commission',
+  'processor_fee',
+  'escrow_release',
+  'payout_sent',
+  'payout_failed',
+  'refund',
+  'fx_adjustment',
+  'manual_adjustment',
+];
+
+const ledgerEntrySchema = new mongoose.Schema(
+  {
+    transactionId: { type: String, required: true, index: true },
+    type: { type: String, enum: LEDGER_ENTRY_TYPES, required: true },
+    account: { type: String, enum: LEDGER_ACCOUNTS, required: true },
+    direction: { type: String, enum: ['debit', 'credit'], required: true },
+    amountCents: cents({ required: true }),
+    currency: currencyCode({ default: 'USD' }),
+
+    order: { type: mongoose.Schema.Types.ObjectId, ref: 'Order' },
+    shop: { type: mongoose.Schema.Types.ObjectId, ref: 'Shop' },
+    payout: { type: mongoose.Schema.Types.ObjectId, ref: 'Payout' },
+    dispute: { type: mongoose.Schema.Types.ObjectId, ref: 'Dispute' },
+
+    // External reference, e.g. Flutterwave tx id or transfer id
+    externalRef: String,
+    description: String,
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  },
+  { timestamps: { createdAt: true, updatedAt: false } }
+);
+
+ledgerEntrySchema.index({ order: 1, createdAt: 1 });
+ledgerEntrySchema.index({ shop: 1, createdAt: 1 });
+ledgerEntrySchema.index({ account: 1, createdAt: 1 });
+
+function rejectMutation() {
+  throw new Error('Ledger entries are append-only');
+}
+
+ledgerEntrySchema.pre('save', function () {
+  if (!this.isNew) rejectMutation();
+});
+for (const op of [
+  'updateOne',
+  'updateMany',
+  'findOneAndUpdate',
+  'replaceOne',
+  'findOneAndReplace',
+  'deleteOne',
+  'deleteMany',
+  'findOneAndDelete',
+]) {
+  ledgerEntrySchema.pre(op, rejectMutation);
+}
+
+export const LedgerEntry = mongoose.model('LedgerEntry', ledgerEntrySchema);

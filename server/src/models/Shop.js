@@ -1,0 +1,48 @@
+import mongoose from 'mongoose';
+import { countryCode, currencyCode } from './shared.js';
+
+export const SHOP_STATUSES = ['pending', 'approved', 'rejected', 'suspended'];
+export const PAYOUT_METHODS = ['bank', 'mobile_money'];
+
+const payoutDetailsSchema = new mongoose.Schema(
+  {
+    currency: currencyCode({ required: true }),
+    method: { type: String, enum: PAYOUT_METHODS, required: true },
+    accountName: { type: String, trim: true },
+    // Bank name or mobile money network, for display only
+    provider: { type: String, trim: true },
+    // Full account numbers live with Flutterwave as a beneficiary; we keep only the last 4.
+    accountLast4: { type: String, trim: true, match: /^\d{4}$/ },
+    flutterwaveBeneficiaryId: { type: String, trim: true },
+  },
+  { _id: false }
+);
+
+const shopSchema = new mongoose.Schema(
+  {
+    owner: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
+    name: { type: String, required: true, trim: true, maxlength: 80 },
+    slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    description: { type: String, trim: true, maxlength: 2000 },
+    logo: { type: String, trim: true },
+    banner: { type: String, trim: true },
+    country: countryCode({ required: true }),
+
+    // Seller approval happens here: creating a shop is the seller application.
+    status: { type: String, enum: SHOP_STATUSES, default: 'pending', index: true },
+    reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    reviewedAt: Date,
+    rejectionReason: { type: String, trim: true },
+
+    payout: payoutDetailsSchema,
+
+    // null = use the category rate, then the default in config/business.js
+    commissionRateOverride: { type: Number, min: 0, max: 1, default: null },
+
+    ratingAvg: { type: Number, min: 0, max: 5, default: 0 },
+    ratingCount: { type: Number, min: 0, default: 0 },
+  },
+  { timestamps: true }
+);
+
+export const Shop = mongoose.model('Shop', shopSchema);
