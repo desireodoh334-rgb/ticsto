@@ -1,0 +1,80 @@
+.area {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: var(--space-8);
+  padding-block: var(--space-8);
+}
+
+.sidebar {
+  border-right: 1px solid var(--color-border);
+  padding-right: var(--space-6);
+}
+
+.title {
+  margin-bottom: var(--space-3);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-text-muted);
+}
+
+.links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid transparent;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.link:hover {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+/* Active page: red marker and bold label, so it isn't signalled by color alone. */
+.link[aria-current='page'] {
+  border-left-color: var(--color-brand);
+  color: var(--color-brand-hover);
+  font-weight: 700;
+}
+
+.content {
+  min-width: 0;
+}
+
+@media (max-width: 720px) {
+  .area {
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+  }
+
+  .sidebar {
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
+    padding: 0 0 var(--space-3);
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+  }
+
+  .link {
+    border-left: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  }
+
+  .link[aria-current='page'] {
+    border-bottom-color: var(--color-brand);
+  }
+}

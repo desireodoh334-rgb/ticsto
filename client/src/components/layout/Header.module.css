@@ -5,14 +5,18 @@
 
 .inner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4);
+  gap: var(--space-2) var(--space-4);
   min-height: var(--header-height);
+  padding-block: var(--space-2);
 }
 
 .nav {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-6);
   margin: 0;
   padding: 0;
@@ -27,10 +31,16 @@
   border-bottom: 2px solid transparent;
 }
 
-.link:hover,
+.link:hover {
+  color: var(--color-brand);
+  border-bottom-color: var(--color-brand);
+}
+
+/* Current page: red underline plus bold, so it isn't signalled by color alone. */
 .link[aria-current='page'] {
   color: var(--color-brand);
   border-bottom-color: var(--color-brand);
+  font-weight: 700;
 }
 
 @media (max-width: 480px) {
@@ -38,4 +48,20 @@
     gap: var(--space-4);
     font-size: var(--font-size-sm);
   }
+}
+
+.signOut {
+  padding: var(--space-2) 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+}
+
+.signOut:hover {
+  color: var(--color-brand);
+  border-bottom-color: var(--color-brand);
 }

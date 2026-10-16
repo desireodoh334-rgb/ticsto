@@ -1,0 +1,133 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import Alert from '../../components/Alert.jsx';
+import StatusBadge from '../../components/StatusBadge.jsx';
+import { api } from '../../api/client.js';
+import { useAuth } from '../../context/AuthContext.jsx';
+import ApplicationForm from './ApplicationForm.jsx';
+import ShippingForm from './ShippingForm.jsx';
+import styles from './Seller.module.css';
+
+const PAYOUT_METHODS = { bank: 'Bank account', mobile_money: 'Mobile money' };
+
+function formatDate(value) {
+  return value ? new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+}
+
+export default function SellerDashboard() {
+  const { user, refresh } = useAuth();
+  const [state, setState] = useState({ loading: true });
+  const [editing, setEditing] = useState(false);
+
+  useEffect(() => {
+    Promise.all([api('/shops/mine'), api('/shops/meta')])
+      .then(([mine, meta]) => setState({ shop: mine.shop, meta }))
+      .catch((err) => setState({ error: err.message }));
+  }, []);
+
+  // An approval changes the user's role on the server; pick it up here.
+  const shopStatus = state.shop?.status;
+  useEffect(() => {
+    if (shopStatus === 'approved' && user.role !== 'seller') refresh();
+  }, [shopStatus, user.role, refresh]);
+
+  if (state.loading) return <p role="status">Loading…</p>;
+  if (state.error) return <Alert variant="error" title={state.error} />;
+
+  const { shop, meta } = state;
+  const title = <title>Seller dashboard · TICSTO</title>;
+
+  if (user.role === 'admin') {
+    return (
+      <>
+        {title}
+        <h1>Seller dashboard</h1>
+        <Alert variant="warning" title="Admin accounts can’t open a shop.">
+          <p>Use a separate account if you want to sell on TICSTO.</p>
+        </Alert>
+      </>
+    );
+  }
+
+  if (!shop || editing) {
+    return (
+      <>
+        {title}
+        <h1>{shop ? 'Update your application' : 'Sell on TICSTO'}</h1>
+        {!shop && (
+          <p className={styles.note}>
+            Tell us about you and your business. The TICSTO team reviews every application before a shop goes live.
+          </p>
+        )}
+        <ApplicationForm
+          meta={meta}
+          shop={shop}
+          onSubmitted={(updated) => {
+            setState({ shop: updated, meta });
+            setEditing(false);
+            window.scrollTo(0, 0);
+          }}
+        />
+      </>
+    );
+  }
+
+  return (
+    <>
+      {title}
+      <h1>Seller dashboard</h1>
+      <section className={styles.statusCard} aria-labelledby="shop-status">
+        <h2 id="shop-status">
+          {shop.name} <StatusBadge status={shop.status} />
+        </h2>
+
+        {shop.status === 'pending' && (
+          <p>Thanks! We received your application on {formatDate(shop.submittedAt)}. We’ll review it and update this page.</p>
+        )}
+
+        {shop.status === 'rejected' && (
+          <>
+            <Alert variant="error" title="Your application needs changes.">
+              <p>{shop.rejectionReason}</p>
+            </Alert>
+            <p className={styles.actions}>
+              <button type="button" className="btn btn-primary" onClick={() => setEditing(true)}>
+                Update and resubmit
+              </button>
+            </p>
+          </>
+        )}
+
+        {shop.status === 'approved' && (
+          <>
+            <ShippingForm shop={shop} onSaved={(updated) => setState((s) => ({ ...s, shop: updated }))} />
+            <p>Your shop is live. Add products and send them for review; they appear on TICSTO once approved.</p>
+            <p className={styles.actionsRow}>
+              <Link to="/seller/products/new" className="btn btn-primary">
+                Add a product
+              </Link>
+              <Link to={`/shops/${shop.slug}`} className="btn btn-secondary">
+                View your shop page
+              </Link>
+            </p>
+          </>
+        )}
+
+        {shop.status === 'suspended' && (
+          <Alert variant="error" title="Your shop is suspended.">
+            <p>Please contact TICSTO support.</p>
+          </Alert>
+        )}
+
+        <dl className={styles.details}>
+          <dt>Payout account</dt>
+          <dd>
+            {PAYOUT_METHODS[shop.payout.method]}, {shop.payout.provider}, ending {shop.payout.accountLast4} ({shop.payout.currency})
+          </dd>
+          <dt>Documents sent</dt>
+          <dd>{shop.application.documents.map((d) => (d.kind === 'government_id' ? 'Government ID' : 'Business registration')).join(', ')}</dd>
+        </dl>
+      </section>
+    </>
+  );
+}

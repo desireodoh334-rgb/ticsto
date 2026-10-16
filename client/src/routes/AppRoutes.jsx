@@ -1,0 +1,95 @@
+import { Route, Routes } from 'react-router';
+import Layout from '../components/layout/Layout.jsx';
+import AreaLayout from '../components/layout/AreaLayout.jsx';
+import PageShell from '../components/PageShell.jsx';
+import HomePage from '../features/home/HomePage.jsx';
+import NotFoundPage from '../features/home/NotFoundPage.jsx';
+import LoginPage from '../features/auth/LoginPage.jsx';
+import RegisterPage from '../features/auth/RegisterPage.jsx';
+import AccountOverview from '../features/buyer/AccountOverview.jsx';
+import ProfilePage from '../features/buyer/ProfilePage.jsx';
+import SellerDashboard from '../features/seller/SellerDashboard.jsx';
+import AdminShopsPage from '../features/admin/AdminShopsPage.jsx';
+import AdminShopDetailPage from '../features/admin/AdminShopDetailPage.jsx';
+import ShopPage from '../features/shops/ShopPage.jsx';
+import ProductsPage from '../features/products/ProductsPage.jsx';
+import ProductPage from '../features/products/ProductPage.jsx';
+import SellerProductsPage from '../features/seller/SellerProductsPage.jsx';
+import ProductEditorPage from '../features/seller/ProductEditorPage.jsx';
+import AdminProductsPage from '../features/admin/AdminProductsPage.jsx';
+import AdminProductDetailPage from '../features/admin/AdminProductDetailPage.jsx';
+import AdminCategoriesPage from '../features/admin/AdminCategoriesPage.jsx';
+import CartPage from '../features/cart/CartPage.jsx';
+import CheckoutPage from '../features/cart/CheckoutPage.jsx';
+import CheckoutStatusPage from '../features/cart/CheckoutStatusPage.jsx';
+import OrdersPage from '../features/buyer/OrdersPage.jsx';
+import AdminOrdersPage from '../features/admin/AdminOrdersPage.jsx';
+import RequireAuth from './RequireAuth.jsx';
+import { ADMIN_LINKS, BUYER_LINKS, SELLER_LINKS } from './areas.js';
+
+// Shells inside an area sit in the area's own container.
+const AreaShell = (props) => <PageShell contained={false} {...props} />;
+
+export default function AppRoutes() {
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<HomePage />} />
+
+        {/* Public */}
+        <Route path="products" element={<ProductsPage />} />
+        <Route path="products/:id/:slug?" element={<ProductPage />} />
+        <Route path="shops/:slug" element={<ShopPage />} />
+        <Route path="cart" element={<CartPage />} />
+        <Route element={<RequireAuth />}>
+          <Route path="checkout" element={<CheckoutPage />} />
+          <Route path="checkout/:checkoutId" element={<CheckoutStatusPage />} />
+        </Route>
+        <Route path="login" element={<LoginPage />} />
+        <Route path="register" element={<RegisterPage />} />
+
+        {/* Buyer area: any signed-in user */}
+        <Route element={<RequireAuth />}>
+          <Route path="account" element={<AreaLayout title="My account" links={BUYER_LINKS} />}>
+            <Route index element={<AccountOverview />} />
+            <Route path="orders" element={<OrdersPage />} />
+            <Route path="profile" element={<ProfilePage />} />
+          </Route>
+        </Route>
+
+        {/* Seller area: the dashboard is where any signed-in user applies to sell
+            (step 3); the rest needs an approved shop. */}
+        <Route element={<RequireAuth />}>
+          <Route path="seller" element={<AreaLayout title="Seller" links={SELLER_LINKS} />}>
+            <Route index element={<SellerDashboard />} />
+            <Route element={<RequireAuth roles={['seller']} />}>
+              <Route path="products" element={<SellerProductsPage />} />
+              <Route path="products/new" element={<ProductEditorPage />} />
+              <Route path="products/:id" element={<ProductEditorPage />} />
+              <Route path="orders" element={<AreaShell title="Orders" step={7} />} />
+              <Route path="payouts" element={<AreaShell title="Payouts" step={8} />} />
+            </Route>
+          </Route>
+        </Route>
+
+        {/* Admin area */}
+        <Route element={<RequireAuth roles={['admin']} />}>
+          <Route path="admin" element={<AreaLayout title="Admin" links={ADMIN_LINKS} />}>
+            <Route index element={<AreaShell title="Admin dashboard" step={10} />} />
+            <Route path="shops" element={<AdminShopsPage />} />
+            <Route path="shops/:id" element={<AdminShopDetailPage />} />
+            <Route path="products" element={<AdminProductsPage />} />
+            <Route path="products/:id" element={<AdminProductDetailPage />} />
+            <Route path="categories" element={<AdminCategoriesPage />} />
+            <Route path="orders" element={<AdminOrdersPage />} />
+            <Route path="payouts" element={<AreaShell title="Payouts" step={8} />} />
+            <Route path="disputes" element={<AreaShell title="Disputes" step={9} />} />
+            <Route path="reports" element={<AreaShell title="Listing reports" step={9} />} />
+          </Route>
+        </Route>
+
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  );
+}

@@ -40,7 +40,17 @@
   --color-success-bg: #eef8f1;
   --color-success-border: #1e6b3a;
 
-  --color-focus-ring: #1a1a1a;     /* dark ring: 17.4:1 on white, 3.5:1 against red buttons */
+  /* Dark surfaces (photo hero, footer). Overlays sit over photos so white text
+     stays readable whatever the photo: over pure white, overlay-strong still
+     leaves the area dark enough for 7:1 white text. */
+  --color-on-dark: #ffffff;                 /* on surface-dark 17.4:1 */
+  --color-on-dark-muted: #d0d0d0;           /* on surface-dark 11.3:1 */
+  --color-surface-dark: #1a1a1a;
+  --color-overlay-strong: rgb(18 12 12 / 0.82);
+  --color-overlay-soft: rgb(18 12 12 / 0.45);
+
+  --color-focus-ring: #1a1a1a;
+  --color-focus-ring-on-dark: #ffffff;     /* dark ring: 17.4:1 on white, 3.5:1 against red buttons */
 
   /* Type */
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -50,6 +60,8 @@
   --font-size-xl: 1.5rem;
   --font-size-2xl: 2rem;
   --font-size-3xl: clamp(2rem, 5vw, 3rem);
+  --font-size-display: clamp(2.25rem, 7vw, 4.5rem);
+  --letter-spacing-tight: -0.02em;
   --line-height: 1.6;
   --line-height-tight: 1.2;
 
@@ -58,6 +70,7 @@
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
+  --space-5: 1.25rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
   --space-12: 3rem;
@@ -71,4 +84,12 @@
   --container-gutter: var(--space-4);
   --header-height: 64px;
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06), 0 1px 3px rgb(0 0 0 / 0.08);
+  --shadow-md: 0 4px 12px rgb(0 0 0 / 0.06), 0 12px 32px rgb(0 0 0 / 0.08);
+  --radius-xl: 24px;
+  --space-20: 5rem;
+  --space-24: 6rem;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-reveal: 600ms;
 }

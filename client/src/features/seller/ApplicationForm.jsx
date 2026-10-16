@@ -1,0 +1,153 @@
+import { useState } from 'react';
+import Alert from '../../components/Alert.jsx';
+import Field from '../../components/form/Field.jsx';
+import { api } from '../../api/client.js';
+import { countryName } from '../../utils/countries.js';
+import { useForm } from '../auth/useForm.js';
+import styles from './Seller.module.css';
+
+const ID_TYPES = 'image/jpeg,image/png,image/webp';
+const REG_TYPES = 'image/jpeg,image/png,image/webp,application/pdf';
+
+// Seller application. `shop` is the previous (rejected) application when
+// resubmitting; its details prefill the form and its files can be kept.
+export default function ApplicationForm({ meta, shop, onSubmitted }) {
+  const app = shop?.application;
+  const { bind, values, submit, submitting, formError } = useForm({
+    shopName: shop?.name ?? '',
+    description: shop?.description ?? '',
+    legalName: app?.legalName ?? '',
+    phone: app?.phone ?? '',
+    addressLine1: app?.address?.line1 ?? '',
+    addressLine2: app?.address?.line2 ?? '',
+    city: app?.address?.city ?? '',
+    region: app?.address?.region ?? '',
+    postalCode: app?.address?.postalCode ?? '',
+    country: shop?.country ?? (meta.sellerCountries.length === 1 ? meta.sellerCountries[0].code : ''),
+    payoutMethod: shop?.payout?.method ?? 'bank',
+    payoutProvider: shop?.payout?.provider ?? '',
+    payoutAccountName: shop?.payout?.accountName ?? '',
+    payoutAccountNumber: '',
+  });
+  const [files, setFiles] = useState({});
+  const [fileErrors, setFileErrors] = useState({});
+  const hasDoc = (kind) => app?.documents?.some((d) => d.kind === kind);
+
+  const pickFile = (name) => (e) => {
+    setFiles((f) => ({ ...f, [name]: e.target.files[0] }));
+    setFileErrors(({ [name]: _cleared, ...rest }) => rest);
+  };
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    setFileErrors({});
+    const result = await submit(async (vals) => {
+      const body = new FormData();
+      for (const [k, v] of Object.entries(vals)) body.append(k, v);
+      for (const [k, file] of Object.entries(files)) if (file) body.append(k, file);
+      try {
+        return await api('/shops/application', { method: 'POST', body });
+      } catch (err) {
+        setFileErrors({ governmentId: err.fields?.governmentId, businessRegistration: err.fields?.businessRegistration });
+        throw err;
+      }
+    });
+    if (result) onSubmitted(result.shop);
+  }
+
+  const isBank = values.payoutMethod === 'bank';
+
+  return (
+    <form onSubmit={onSubmit} noValidate className={styles.form}>
+      {formError && <Alert variant="error" title={formError} />}
+
+      <fieldset className={styles.fieldset}>
+        <legend>Your business</legend>
+        <Field label="Business name" hint="Shown to buyers as your shop name." required maxLength={80} {...bind('shopName')} />
+        <Field label="Description (optional)" as="textarea" rows={4} maxLength={2000} hint="What you sell, in a sentence or two." {...bind('description')} />
+      </fieldset>
+
+      <fieldset className={styles.fieldset}>
+        <legend>About you</legend>
+        <Field label="Full name" hint="Exactly as it appears on your government ID." autoComplete="name" required {...bind('legalName')} />
+        <Field label="Phone" type="tel" autoComplete="tel" hint="Include your country code, e.g. +234." required {...bind('phone')} />
+      </fieldset>
+
+      <fieldset className={styles.fieldset}>
+        <legend>Business address</legend>
+        <Field label="Street address" autoComplete="address-line1" required {...bind('addressLine1')} />
+        <Field label="Address line 2 (optional)" autoComplete="address-line2" {...bind('addressLine2')} />
+        <div className={styles.row}>
+          <Field label="City" autoComplete="address-level2" required {...bind('city')} />
+          <Field label="State or region" autoComplete="address-level1" required {...bind('region')} />
+        </div>
+        <div className={styles.row}>
+          <Field label="Postal code (optional)" autoComplete="postal-code" {...bind('postalCode')} />
+          <Field label="Country" as="select" required {...bind('country')}>
+            {meta.sellerCountries.length > 1 && <option value="">Choose your country</option>}
+            {meta.sellerCountries.map((c) => (
+              <option key={c.code} value={c.code}>
+                {countryName(c.code)}
+              </option>
+            ))}
+          </Field>
+        </div>
+      </fieldset>
+
+      <fieldset className={styles.fieldset}>
+        <legend>Payout account</legend>
+        <p className={styles.note}>
+          Where TICSTO sends your earnings. We store the account number encrypted and only show its last 4 digits.
+        </p>
+        <Field label="Payout method" as="select" required {...bind('payoutMethod')}>
+          <option value="bank">Bank account</option>
+          <option value="mobile_money">Mobile money</option>
+        </Field>
+        <Field label={isBank ? 'Bank name' : 'Mobile money provider'} required {...bind('payoutProvider')} />
+        <Field label="Account name" hint="The name the account is registered under." required {...bind('payoutAccountName')} />
+        <Field
+          label={isBank ? 'Account number' : 'Mobile money number'}
+          inputMode="numeric"
+          autoComplete="off"
+          hint={
+            shop?.payout?.accountLast4
+              ? `Please enter it again. We have the one ending ${shop.payout.accountLast4}.`
+              : isBank && values.country === 'NG'
+                ? '10 digits (NUBAN).'
+                : 'Digits only.'
+          }
+          required
+          {...bind('payoutAccountNumber')}
+        />
+      </fieldset>
+
+      <fieldset className={styles.fieldset}>
+        <legend>Verification documents</legend>
+        <p className={styles.note}>
+          Your documents are stored encrypted and are only seen by the TICSTO review team. They are never shown on your shop page.
+        </p>
+        <Field
+          label={hasDoc('government_id') ? 'Government ID photo (optional: replace the one you sent)' : 'Government ID photo'}
+          type="file"
+          accept={ID_TYPES}
+          hint="A clear photo of your passport, national ID card or driver’s licence. JPEG, PNG or WebP, up to 5 MB."
+          required={!hasDoc('government_id')}
+          error={fileErrors.governmentId}
+          onChange={pickFile('governmentId')}
+        />
+        <Field
+          label={hasDoc('business_registration') ? 'Business registration (optional: replace the one you sent)' : 'Business registration (optional)'}
+          type="file"
+          accept={REG_TYPES}
+          hint="Only if your business is registered, e.g. a CAC certificate. JPEG, PNG, WebP or PDF, up to 5 MB."
+          error={fileErrors.businessRegistration}
+          onChange={pickFile('businessRegistration')}
+        />
+      </fieldset>
+
+      <button type="submit" className="btn btn-primary" disabled={submitting}>
+        {submitting ? 'Sending…' : shop ? 'Resubmit application' : 'Submit application'}
+      </button>
+    </form>
+  );
+}

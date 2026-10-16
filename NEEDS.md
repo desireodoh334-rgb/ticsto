@@ -1,0 +1,69 @@
+# What TICSTO needs from you
+
+Everything the build is waiting on: accounts, keys, decisions and assets.
+
+**Never paste a secret into chat, an issue or a commit.** Put it in the file named in the "Where" column. `server/.env` and `client/.env` are git-ignored; copy them from the `.env.example` next to them.
+
+Status: ⏳ waiting on you · ✅ done · 💤 not needed yet
+
+## Open items
+
+| # | Item | Variable | Where | Status |
+|---|---|---|---|---|
+| 2.1 | MongoDB database (local install, or a free MongoDB Atlas cluster). Needed to run the app yourself; the automated tests use a temporary database. | `MONGO_URI` | `server/.env` | ⏳ |
+| 2.2 | A long random string for signing logins. Generate it on your machine: `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"`. The server refuses to start without it. | `JWT_SECRET` | `server/.env` | ⏳ |
+| 2.6 | The first admin account. After 2.1 and 2.2, run `npm run create-admin` in `server/` and type the password in your terminal (it is hidden and never saved to a file). Optional: set a default email. | `ADMIN_EMAIL` (optional) | `server/.env` | ⏳ |
+| 3.5 | A key that encrypts seller ID documents and payout account numbers. Generate it on your machine: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. **Back it up** (e.g. in a password manager): if it's lost, stored documents can't be read. The server refuses to start without it. | `DATA_ENCRYPTION_KEY` | `server/.env` | ⏳ |
+| 3.1 | Final list of seller countries, once the client confirms. Default is Nigeria only. | `SELLER_COUNTRIES` (e.g. `NG,GH`) | `server/.env` | ⏳ client to confirm |
+| 3.6 | Private storage for seller documents in production: **S3 (decided 2026-10-16)**. Recommended setup: an AWS S3 bucket in `af-south-1` (Cape Town, the closest AWS region to Nigeria) with Block Public Access on, and an access key that can only use that bucket. Alternative: Cloudflare R2. Also worth checking with the client: whether the Nigeria Data Protection Act requires ID documents to stay in Nigeria. | `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `server/.env` | ⏳ before step 11 (deployment) |
+| 3.4 | Cloudinary account for product photos (you're creating it). Dashboard → API Keys. Until these are set, photo uploads show "Photo uploads aren't available yet". Tell me when they're set; don't paste them in chat. | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | `server/.env` | ⏳ you're setting up |
+| 4.6 | After pulling step 4, add the categories once: `npm run seed:categories` in `server/`. | — | your terminal | ⏳ |
+
+## Later steps
+
+| # | Item | Variable | Where | Status |
+|---|---|---|---|---|
+| 2.5 | Email provider (e.g. Resend, Brevo, SendGrid) for email verification and password reset. Deferred; not needed until we add those. | `EMAIL_API_KEY`, `EMAIL_FROM` | `server/.env` | 💤 |
+| 6.0 | Decision before step 6: are buyers charged in US$ or in their local currency (e.g. NGN)? | — | answer in chat | ⏳ before step 6 |
+| 6.1 | Flutterwave account, **test mode** keys only (Dashboard → Settings → API Keys, with test mode on) | `FLW_PUBLIC_KEY`, `FLW_SECRET_KEY`, `FLW_ENCRYPTION_KEY` | `server/.env` | 💤 |
+| 6.2 | Flutterwave test public key for the browser checkout | `VITE_FLW_PUBLIC_KEY` | `client/.env` | 💤 |
+| 6.3 | Webhook secret hash you choose and enter in the Flutterwave dashboard webhook settings | `FLW_WEBHOOK_HASH` | `server/.env` | 💤 |
+
+## Assets
+
+| # | Item | Where | Status |
+|---|---|---|---|
+| A.1 | TICSTO logo (SVG preferred). Until then the header shows a red "TICSTO" wordmark. | send the file, it goes in `client/public/` | 💤 optional |
+
+## Working agreement
+
+- After every step, Claude sends a copyable build report (what was built, files, how to run and check it) and a zip of the code.
+
+## Decisions made
+
+Approved by you on 2026-10-13. Ask before changing any of these.
+
+| # | Decision |
+|---|---|
+| 1.1 | Build roadmap step 1 (routing and page shells) before auth, as its own pull request. |
+| 2.3 | The login token is kept in an httpOnly cookie (page scripts can't read it). |
+| 2.4 | A login lasts 7 days (`JWT_EXPIRES_IN`, default `7d`). |
+| 2.5 | Email verification and password reset come later, once an email provider is chosen. |
+| 2.6 | The first admin is created with a one-time `npm run create-admin` script that prompts for the password. |
+| 2.7 | Sign-up asks for name, email, password (8–128 characters), country (required) and phone (optional). |
+| 3.1 | Seller countries are a config list (`SELLER_COUNTRIES`), Nigeria only by default. (2026-10-16) |
+| 3.2 | Sellers submit: full name, phone, business name, address, country, payout account, a government ID photo, and a business registration only if they have one. ID and registration files are private: no public URL, admin-only access, never in a public API response. (2026-10-16) |
+| 3.3 | *Updated 2026-10-16:* the payout account is collected with the seller application (step 3), stored encrypted with only the last 4 digits shown. Step 8 registers it with Flutterwave. (Originally planned for step 8.) |
+| 3.4 | No shop logos or banners for now; image uploads come in step 4. (2026-10-16) |
+| 3.6 | Seller ID documents go to a private AWS S3 bucket before deployment (step 11). (2026-10-16) |
+| 4.1 | Categories (flat, 5% default commission, per-category override supported): Fashion, Electronics, Phones & Accessories, Beauty, Home & Kitchen, Furniture, Shoes & Bags, Health & Personal Care, Baby & Kids, Sports, Automotive, Books, Food, Agricultural Products, Other. No Services in v1 (escrow assumes shipping). Seeded as data. (2026-10-16) |
+| 4.5 | A product needs at least one photo before it can be sent for review. Only drafts can be deleted; other products are archived. (Claude's default, 2026-10-16; say if you want it different.) |
+| 5.1 | Buyers must sign in to check out; the cart works without signing in. (2026-10-16) |
+| 5.2 | A cart with several shops becomes one order per shop, paid in one payment. (2026-10-16) |
+| 5.3 | Each seller sets one flat shipping fee per order, in US$ (0 = free). Buyers can't order from a shop until it's set. (2026-10-16) |
+| 5.4 | Domestic only for v1, as a setting: `ALLOW_CROSS_BORDER=false`. (2026-10-16) |
+| 5.5 | Stock is reserved for 15 minutes during payment (`STOCK_RESERVATION_MINUTES`). If payment succeeds after the stock sold out anyway, the order is flagged for refund, shown at Admin > Orders and logged. (2026-10-16) |
+| 5.6 | Prices shown in US$ only for now; the local-currency estimate comes with Flutterwave rates in step 6. (2026-10-16) |
+| 4.2 | Changing an approved product's title, description, images or category sends it back to the approval queue; price and stock changes don't. |
+| 4.3 | Product photos: up to 8 images, 5 MB each, JPEG/PNG/WebP. |
+| 4.4 | Search uses MongoDB's built-in text search for now. |

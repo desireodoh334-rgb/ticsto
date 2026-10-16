@@ -1,5 +1,6 @@
 export { User } from './User.js';
 export { Shop } from './Shop.js';
+export { ShopVerification } from './ShopVerification.js';
 export { Category } from './Category.js';
 export { Product } from './Product.js';
 export { Order } from './Order.js';

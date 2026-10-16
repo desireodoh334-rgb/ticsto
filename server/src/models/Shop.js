@@ -11,7 +11,8 @@ const payoutDetailsSchema = new mongoose.Schema(
     accountName: { type: String, trim: true },
     // Bank name or mobile money network, for display only
     provider: { type: String, trim: true },
-    // Full account numbers live with Flutterwave as a beneficiary; we keep only the last 4.
+    // Only the last 4 digits live here. The full number is encrypted in
+    // ShopVerification until step 8 registers it with Flutterwave.
     accountLast4: { type: String, trim: true, match: /^\d{4}$/ },
     flutterwaveBeneficiaryId: { type: String, trim: true },
   },
@@ -30,11 +31,16 @@ const shopSchema = new mongoose.Schema(
 
     // Seller approval happens here: creating a shop is the seller application.
     status: { type: String, enum: SHOP_STATUSES, default: 'pending', index: true },
+    submittedAt: Date,
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     reviewedAt: Date,
     rejectionReason: { type: String, trim: true },
 
     payout: payoutDetailsSchema,
+
+    // One flat shipping fee per order from this shop, in US cents.
+    // null = not set yet; buyers can't check out from the shop until it is.
+    shippingFeeUsdCents: { type: Number, min: 0, default: null, validate: { validator: (v) => v === null || Number.isInteger(v), message: 'Shipping fee must be whole cents' } },
 
     // null = use the category rate, then the default in config/business.js
     commissionRateOverride: { type: Number, min: 0, max: 1, default: null },

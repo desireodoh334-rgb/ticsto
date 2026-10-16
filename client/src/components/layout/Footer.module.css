@@ -1,29 +1,97 @@
 .footer {
   margin-top: auto;
-  background: var(--color-surface-muted);
-  border-top: 1px solid var(--color-border);
-  color: var(--color-text-muted);
+  background: var(--color-surface-dark);
+  color: var(--color-on-dark-muted);
   font-size: var(--font-size-sm);
 }
 
-.inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2) var(--space-6);
-  padding-block: var(--space-8);
+.footer :focus-visible {
+  outline-color: var(--color-focus-ring-on-dark);
 }
 
-.inner p {
+.top {
+  display: grid;
+  gap: var(--space-12);
+  padding-block: var(--space-16) var(--space-12);
+}
+
+/* Large and bold, so red on near-black meets the 3:1 large-text minimum. */
+.brand {
+  display: inline-block;
+  margin-bottom: var(--space-4);
+  color: var(--color-brand);
+  font-size: var(--font-size-2xl);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+}
+
+.brand:hover {
+  color: var(--color-brand);
+  text-decoration: underline;
+}
+
+.tagline {
+  max-width: 24rem;
+  margin: 0;
+  font-size: var(--font-size-base);
+  line-height: 1.6;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-8) var(--space-6);
+}
+
+.colTitle {
+  margin-bottom: var(--space-3);
+  color: var(--color-on-dark);
+  font-size: var(--font-size-sm);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.links a {
+  display: inline-block;
+  padding-block: var(--space-2);
+  color: var(--color-on-dark-muted);
+  font-size: var(--font-size-base);
+  text-decoration: none;
+}
+
+.links a:hover {
+  color: var(--color-on-dark);
+  text-decoration: underline;
+}
+
+.bottom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-6);
+  padding-block: var(--space-6);
+  border-top: 1px solid var(--color-border-strong);
+}
+
+.bottom p {
   margin: 0;
 }
 
-.brand {
-  color: var(--color-brand);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-}
+@media (min-width: 860px) {
+  .top {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    gap: var(--space-16);
+  }
 
-.copy {
-  margin-left: auto !important;
+  .columns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }

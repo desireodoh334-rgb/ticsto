@@ -1,11 +1,27 @@
 import 'dotenv/config';
+import { fileURLToPath } from 'node:url';
+
+const nodeEnv = process.env.NODE_ENV || 'development';
 
 export const env = Object.freeze({
-  nodeEnv: process.env.NODE_ENV || 'development',
+  nodeEnv,
+  isProduction: nodeEnv === 'production',
   port: Number(process.env.PORT) || 5000,
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
   mongoUri: process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/ticsto',
   jwtSecret: process.env.JWT_SECRET,
+  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  // 32-byte key (base64) that encrypts seller ID documents and payout account numbers.
+  dataEncryptionKey: process.env.DATA_ENCRYPTION_KEY,
+  // Where private uploads (seller ID documents) are kept. Never served publicly.
+  privateUploadDir: process.env.PRIVATE_UPLOAD_DIR || fileURLToPath(new URL('../../private-uploads/', import.meta.url)),
+  // Product photos (services/imageStore.js). Uploads fail with a clear
+  // message until all three are set.
+  cloudinary: {
+    CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
+    CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
+    CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
+  },
   flutterwave: {
     publicKey: process.env.FLW_PUBLIC_KEY,
     secretKey: process.env.FLW_SECRET_KEY,
@@ -13,3 +29,28 @@ export const env = Object.freeze({
     webhookHash: process.env.FLW_WEBHOOK_HASH,
   },
 });
+
+const PLACEHOLDER_SECRET = 'change-me-to-a-long-random-string';
+
+// Called at startup so a missing or weak secret stops the server instead of
+// silently signing logins with it.
+export function assertAuthConfig() {
+  const secret = env.jwtSecret;
+  if (!secret || secret === PLACEHOLDER_SECRET || secret.length < 32) {
+    throw new Error(
+      'JWT_SECRET in server/.env is missing, still the example value, or shorter than 32 characters. ' +
+        'Generate one with: node -e "console.log(require(\'crypto\').randomBytes(64).toString(\'hex\'))"'
+    );
+  }
+}
+
+// Called at startup: seller documents can't be stored without this key.
+export function assertEncryptionConfig() {
+  const key = env.dataEncryptionKey ? Buffer.from(env.dataEncryptionKey, 'base64') : null;
+  if (!key || key.length !== 32) {
+    throw new Error(
+      'DATA_ENCRYPTION_KEY in server/.env is missing or not a 32-byte base64 key. ' +
+        'Generate one with: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'base64\'))"'
+    );
+  }
+}

@@ -71,12 +71,19 @@ a:hover {
   cursor: pointer;
 }
 
+/* Disabled: faded, no pointer, and the hover colors don't apply. */
+.btn:disabled,
+.btn[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .btn-primary {
   background: var(--color-brand);
   color: var(--color-on-brand);
 }
 
-.btn-primary:hover {
+.btn-primary:hover:not(:disabled) {
   background: var(--color-brand-hover);
   color: var(--color-on-brand);
 }
@@ -91,7 +98,7 @@ a:hover {
   border-color: var(--color-brand);
 }
 
-.btn-secondary:hover {
+.btn-secondary:hover:not(:disabled) {
   background: var(--color-brand-subtle);
   color: var(--color-brand-hover);
   border-color: var(--color-brand-hover);
@@ -122,6 +129,25 @@ a:hover {
 
 .skip-link:focus {
   top: var(--space-2);
+}
+
+/* Reveal on scroll (hooks/useReveal.js). Content is only hidden once the
+   script has started (html.reveal-on) and only if motion is welcome, so it is
+   always visible without JavaScript or with reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal-on [data-reveal] {
+    opacity: 0;
+    transform: translateY(24px);
+    transition:
+      opacity var(--duration-reveal) var(--ease-out),
+      transform var(--duration-reveal) var(--ease-out);
+    transition-delay: var(--reveal-delay, 0ms);
+  }
+
+  .reveal-on [data-reveal].is-visible {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
