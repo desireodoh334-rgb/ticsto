@@ -1,0 +1,28 @@
+.page {
+  max-width: 440px;
+  margin-inline: auto;
+  padding-block: var(--space-12);
+}
+
+.form {
+  margin-top: var(--space-6);
+}
+
+.alert {
+  margin-bottom: var(--space-4);
+}
+
+.submit {
+  width: 100%;
+  margin-top: var(--space-2);
+}
+
+.submit:disabled {
+  cursor: progress;
+  opacity: 0.75;
+}
+
+.switch {
+  margin-top: var(--space-6);
+  text-align: center;
+}

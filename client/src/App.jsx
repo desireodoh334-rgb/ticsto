@@ -1,10 +1,13 @@
-import Layout from './components/layout/Layout.jsx';
-import HomePage from './features/home/HomePage.jsx';
+import { BrowserRouter } from 'react-router';
+import { AuthProvider } from './context/AuthContext.jsx';
+import AppRoutes from './routes/AppRoutes.jsx';
 
 export default function App() {
   return (
-    <Layout>
-      <HomePage />
-    </Layout>
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </BrowserRouter>
   );
 }

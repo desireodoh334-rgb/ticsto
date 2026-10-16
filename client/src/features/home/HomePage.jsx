@@ -25,6 +25,7 @@ const SELLER_POINTS = [
 export default function HomePage() {
   return (
     <>
+      <title>TICSTO · Buy and sell across Africa</title>
       <section className={styles.hero} aria-labelledby="hero-title">
         <Container className={styles.heroInner}>
           <h1 id="hero-title" className={styles.heroTitle}>
