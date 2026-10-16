@@ -32,6 +32,12 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  // Re-reads the user, e.g. after a shop approval changed their role.
+  const refresh = useCallback(async () => {
+    const data = await api('/auth/me').catch(() => null);
+    setUser(data?.user ?? null);
+  }, []);
+
   const updateProfile = useCallback(async (fields) => {
     const data = await api('/auth/me', { method: 'PATCH', body: fields });
     setUser(data.user);
@@ -39,8 +45,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, login, register, logout, updateProfile }),
-    [user, loading, login, register, logout, updateProfile]
+    () => ({ user, loading, login, register, logout, refresh, updateProfile }),
+    [user, loading, login, register, logout, refresh, updateProfile]
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

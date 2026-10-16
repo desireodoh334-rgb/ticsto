@@ -13,9 +13,10 @@ Status: ⏳ waiting on you · ✅ done · 💤 not needed yet
 | 2.1 | MongoDB database (local install, or a free MongoDB Atlas cluster). Needed to run the app yourself; the automated tests use a temporary database. | `MONGO_URI` | `server/.env` | ⏳ |
 | 2.2 | A long random string for signing logins. Generate it on your machine: `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"`. The server refuses to start without it. | `JWT_SECRET` | `server/.env` | ⏳ |
 | 2.6 | The first admin account. After 2.1 and 2.2, run `npm run create-admin` in `server/` and type the password in your terminal (it is hidden and never saved to a file). Optional: set a default email. | `ADMIN_EMAIL` (optional) | `server/.env` | ⏳ |
-| 3.1 | Decision: which countries sellers can be in at launch (decides payout currencies). | — | answer in chat | ⏳ |
-| 3.2 | Decision: what a seller must provide for approval: business name and phone only, or also an ID or business registration document? | — | answer in chat | ⏳ |
-| 3.4 | Cloudinary account (free tier) for shop logos, banners and product photos. Dashboard → API Keys. | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | `server/.env` | ⏳ before step 3 |
+| 3.5 | A key that encrypts seller ID documents and payout account numbers. Generate it on your machine: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. **Back it up** (e.g. in a password manager): if it's lost, stored documents can't be read. The server refuses to start without it. | `DATA_ENCRYPTION_KEY` | `server/.env` | ⏳ |
+| 3.1 | Final list of seller countries, once the client confirms. Default is Nigeria only. | `SELLER_COUNTRIES` (e.g. `NG,GH`) | `server/.env` | ⏳ client to confirm |
+| 3.6 | Decision: private storage for seller documents in production. Recommended: an AWS S3 bucket in `af-south-1` (Cape Town, the closest AWS region to Nigeria) with Block Public Access on, and an access key that can only use that bucket. Alternative: Cloudflare R2. Also worth checking with the client: whether the Nigeria Data Protection Act requires ID documents to stay in Nigeria. | `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | `server/.env` | ⏳ before step 11 (deployment) |
+| 3.4 | Image storage for product photos (and later shop logos and banners). Recommended: Cloudinary free tier. | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET` | `server/.env` | ⏳ before step 4 |
 | 4.1 | Starting category list (names, any sub-categories), and any category with a commission other than 5%. | — | answer in chat or a file | ⏳ before step 4 |
 
 ## Later steps
@@ -49,7 +50,10 @@ Approved by you on 2026-10-13. Ask before changing any of these.
 | 2.5 | Email verification and password reset come later, once an email provider is chosen. |
 | 2.6 | The first admin is created with a one-time `npm run create-admin` script that prompts for the password. |
 | 2.7 | Sign-up asks for name, email, password (8–128 characters), country (required) and phone (optional). |
-| 3.3 | Payout bank / mobile money details are collected in step 8 (payouts), not step 3, so shops need no Flutterwave keys. |
+| 3.1 | Seller countries are a config list (`SELLER_COUNTRIES`), Nigeria only by default. (2026-10-16) |
+| 3.2 | Sellers submit: full name, phone, business name, address, country, payout account, a government ID photo, and a business registration only if they have one. ID and registration files are private: no public URL, admin-only access, never in a public API response. (2026-10-16) |
+| 3.3 | *Updated 2026-10-16:* the payout account is collected with the seller application (step 3), stored encrypted with only the last 4 digits shown. Step 8 registers it with Flutterwave. (Originally planned for step 8.) |
+| 3.4 | No shop logos or banners for now; image uploads come in step 4. (2026-10-16) |
 | 4.2 | Changing an approved product's title, description, images or category sends it back to the approval queue; price and stock changes don't. |
 | 4.3 | Product photos: up to 8 images, 5 MB each, JPEG/PNG/WebP. |
 | 4.4 | Search uses MongoDB's built-in text search for now. |

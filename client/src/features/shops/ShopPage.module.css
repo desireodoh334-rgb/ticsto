@@ -1,0 +1,20 @@
+.page {
+  padding-block: var(--space-8);
+}
+
+.meta {
+  color: var(--color-text-muted);
+}
+
+.description {
+  max-width: 65ch;
+  white-space: pre-line;
+}
+
+.products {
+  margin-top: var(--space-8);
+  padding: var(--space-6);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+}

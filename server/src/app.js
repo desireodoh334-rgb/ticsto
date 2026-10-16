@@ -4,10 +4,12 @@ import cookieParser from 'cookie-parser';
 import { env } from './config/env.js';
 import healthRoutes from './routes/health.routes.js';
 import { authRoutes } from './routes/auth.routes.js';
+import { shopRoutes } from './routes/shop.routes.js';
+import adminRoutes from './routes/admin.routes.js';
 import { loadUser } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 
-export function createApp({ authRateLimit } = {}) {
+export function createApp({ authRateLimit, applyRateLimit } = {}) {
   const app = express();
 
   app.disable('x-powered-by');
@@ -19,6 +21,8 @@ export function createApp({ authRateLimit } = {}) {
 
   app.use('/api/health', healthRoutes);
   app.use('/api/auth', authRoutes({ rateLimitPerWindow: authRateLimit }));
+  app.use('/api/shops', shopRoutes({ applyRateLimit }));
+  app.use('/api/admin', adminRoutes);
 
   app.use(notFound);
   app.use(errorHandler);

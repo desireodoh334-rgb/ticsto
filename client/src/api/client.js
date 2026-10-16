@@ -8,24 +8,35 @@ export class ApiError extends Error {
   }
 }
 
-// JSON request to the TICSTO API. The session cookie is sent automatically.
-export async function api(path, { method = 'GET', body } = {}) {
+async function send(path, { method = 'GET', body } = {}) {
+  const isForm = body instanceof FormData;
   let res;
   try {
     res = await fetch(`${BASE_URL}${path}`, {
       method,
       credentials: 'include',
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
+      // FormData sets its own multipart Content-Type.
+      headers: body && !isForm ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
     });
   } catch {
     throw new ApiError(0, 'We couldn’t reach TICSTO. Check your connection and try again.');
   }
-
-  if (res.status === 204) return null;
-  const data = await res.json().catch(() => null);
   if (!res.ok) {
+    const data = await res.json().catch(() => null);
     throw new ApiError(res.status, data?.error?.message || 'Something went wrong. Please try again.', data?.error?.fields);
   }
-  return data;
+  return res;
+}
+
+// JSON request to the TICSTO API. The session cookie is sent automatically.
+// `body` may be a plain object (sent as JSON) or FormData (for file uploads).
+export async function api(path, options) {
+  const res = await send(path, options);
+  return res.status === 204 ? null : res.json();
+}
+
+// Downloads a file (e.g. a private document for an admin) as a Blob.
+export async function apiBlob(path) {
+  return (await send(path)).blob();
 }

@@ -13,3 +13,5 @@ const names = new Intl.DisplayNames(['en'], { type: 'region' });
 export const COUNTRIES = CODES.map((code) => ({ code, name: names.of(code) })).sort((a, b) =>
   a.name.localeCompare(b.name)
 );
+
+export const countryName = (code) => (code ? names.of(code) : '');

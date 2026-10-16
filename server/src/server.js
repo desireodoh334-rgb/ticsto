@@ -1,8 +1,10 @@
-import { assertAuthConfig, env } from './config/env.js';
+import { assertAuthConfig, assertEncryptionConfig, env } from './config/env.js';
+import './config/business.js'; // validates business settings (e.g. SELLER_COUNTRIES) at startup
 import { connectDB, disconnectDB } from './config/db.js';
 import { createApp } from './app.js';
 
 assertAuthConfig();
+assertEncryptionConfig();
 
 const app = createApp();
 

@@ -8,7 +8,6 @@ export const BUYER_LINKS = [
 
 export const SELLER_LINKS = [
   { to: '/seller', label: 'Dashboard', end: true },
-  { to: '/seller/shop', label: 'Shop', roles: ['seller'] },
   { to: '/seller/products', label: 'Products', roles: ['seller'] },
   { to: '/seller/orders', label: 'Orders', roles: ['seller'] },
   { to: '/seller/payouts', label: 'Payouts', roles: ['seller'] },
