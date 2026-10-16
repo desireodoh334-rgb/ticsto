@@ -88,7 +88,7 @@ export async function approveShop(req, res) {
   const shop = await Shop.findOneAndUpdate(
     { _id: shopId(req), status: 'pending' },
     { status: 'approved', reviewedBy: req.user.id, reviewedAt: new Date(), $unset: { rejectionReason: 1 } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!shop) throw new HttpError(409, 'Only shops waiting for review can be approved.');
 
@@ -101,7 +101,7 @@ export async function rejectShop(req, res) {
   const shop = await Shop.findOneAndUpdate(
     { _id: shopId(req), status: 'pending' },
     { status: 'rejected', rejectionReason: req.body.reason, reviewedBy: req.user.id, reviewedAt: new Date() },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!shop) throw new HttpError(409, 'Only shops waiting for review can be rejected.');
   res.json({ shop: { id: shop.id, status: shop.status, reviewedAt: shop.reviewedAt, rejectionReason: shop.rejectionReason } });

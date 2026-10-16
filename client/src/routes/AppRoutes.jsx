@@ -12,6 +12,13 @@ import SellerDashboard from '../features/seller/SellerDashboard.jsx';
 import AdminShopsPage from '../features/admin/AdminShopsPage.jsx';
 import AdminShopDetailPage from '../features/admin/AdminShopDetailPage.jsx';
 import ShopPage from '../features/shops/ShopPage.jsx';
+import ProductsPage from '../features/products/ProductsPage.jsx';
+import ProductPage from '../features/products/ProductPage.jsx';
+import SellerProductsPage from '../features/seller/SellerProductsPage.jsx';
+import ProductEditorPage from '../features/seller/ProductEditorPage.jsx';
+import AdminProductsPage from '../features/admin/AdminProductsPage.jsx';
+import AdminProductDetailPage from '../features/admin/AdminProductDetailPage.jsx';
+import AdminCategoriesPage from '../features/admin/AdminCategoriesPage.jsx';
 import RequireAuth from './RequireAuth.jsx';
 import { ADMIN_LINKS, BUYER_LINKS, SELLER_LINKS } from './areas.js';
 
@@ -25,8 +32,8 @@ export default function AppRoutes() {
         <Route index element={<HomePage />} />
 
         {/* Public */}
-        <Route path="products" element={<PageShell title="Shop" description="Browse approved products from TICSTO sellers." step={4} />} />
-        <Route path="products/:slug" element={<PageShell title="Product" step={4} />} />
+        <Route path="products" element={<ProductsPage />} />
+        <Route path="products/:id/:slug?" element={<ProductPage />} />
         <Route path="shops/:slug" element={<ShopPage />} />
         <Route path="cart" element={<PageShell title="Your cart" step={5} />} />
         <Route path="checkout" element={<PageShell title="Checkout" step={5} />} />
@@ -48,7 +55,9 @@ export default function AppRoutes() {
           <Route path="seller" element={<AreaLayout title="Seller" links={SELLER_LINKS} />}>
             <Route index element={<SellerDashboard />} />
             <Route element={<RequireAuth roles={['seller']} />}>
-              <Route path="products" element={<AreaShell title="Products" step={4} />} />
+              <Route path="products" element={<SellerProductsPage />} />
+              <Route path="products/new" element={<ProductEditorPage />} />
+              <Route path="products/:id" element={<ProductEditorPage />} />
               <Route path="orders" element={<AreaShell title="Orders" step={7} />} />
               <Route path="payouts" element={<AreaShell title="Payouts" step={8} />} />
             </Route>
@@ -61,7 +70,9 @@ export default function AppRoutes() {
             <Route index element={<AreaShell title="Admin dashboard" step={10} />} />
             <Route path="shops" element={<AdminShopsPage />} />
             <Route path="shops/:id" element={<AdminShopDetailPage />} />
-            <Route path="products" element={<AreaShell title="Product approvals" step={4} />} />
+            <Route path="products" element={<AdminProductsPage />} />
+            <Route path="products/:id" element={<AdminProductDetailPage />} />
+            <Route path="categories" element={<AdminCategoriesPage />} />
             <Route path="orders" element={<AreaShell title="Orders" step={7} />} />
             <Route path="payouts" element={<AreaShell title="Payouts" step={8} />} />
             <Route path="disputes" element={<AreaShell title="Disputes" step={9} />} />

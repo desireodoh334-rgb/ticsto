@@ -21,10 +21,11 @@ npm run dev
 
 Runs on http://localhost:5000 and restarts automatically when files change. It won't start until `JWT_SECRET` and `DATA_ENCRYPTION_KEY` in `server/.env` are set (see `.env.example`).
 
-Create the first admin once (asks for the password in the terminal, hidden):
+Create the first admin once (asks for the password in the terminal, hidden), and add the product categories (safe to run again; it never changes categories that already exist):
 
 ```powershell
 npm run create-admin
+npm run seed:categories
 ```
 
 Run the API tests (they start a throwaway MongoDB, downloaded on first run):
@@ -89,14 +90,31 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 - When a seller replaces a document, the old file is deleted.
 - Before deployment the local-disk storage must be swapped for a private cloud bucket (see NEEDS.md), because files on a server's local disk can be lost on redeploys.
 
+## Products
+
+- **Categories**: the 15 v1 categories live in `server/src/data/categories.js` and are added by `npm run seed:categories`. They're flat, and Services is left out because escrow assumes shipping. Admins can set a per-category commission override, or hide a category, at `/admin/categories`. Empty means the default `COMMISSION_RATE`.
+- **Sellers** (approved shop required) manage products at `/seller/products`. A product starts as a draft. It needs at least one photo before it can be sent for review. Only drafts can be deleted; anything else is archived.
+- **Prices** are entered in US dollars and stored as whole cents. The conversion parses the text, never floating point, so `0.29` is 29 cents.
+- **Re-review rule** (decision 4.2): on a live product, changing the title, description, category or photos (adding, removing or reordering) sends it back to the queue and hides it. Price, stock and SKU changes stay live.
+- **Admins** review at `/admin/products`. Approve, or request changes with a reason the seller sees. A product can only go live if its shop is approved.
+- **Buyers** browse `/products` with search (MongoDB text search on title and description), category, price range, sort and pages of 24. Product pages are at `/products/:id/:slug`. Shop pages list their products.
+- Only approved products from approved shops are ever returned publicly. Suspending a shop hides its products.
+
+**Photos**
+
+- Up to 8 per product, JPEG/PNG/WebP, 5 MB each, checked by content.
+- Stored on Cloudinary (`server/src/services/imageStore.js`) with signed uploads; the API secret never leaves the server.
+- Until `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` are set, uploads are refused with "Photo uploads aren't available yet…". The server logs which variables are missing at startup and on each attempt.
+- Photos are shown through Cloudinary transformations: resized, compressed, and with metadata such as GPS location stripped.
+
 ## Client pages
 
 Routes are in `client/src/routes/AppRoutes.jsx` (React Router). Areas and their side-nav links are in `client/src/routes/areas.js`:
 
-- Public: `/`, `/products`, `/products/:slug`, `/shops/:slug`, `/cart`, `/checkout`, `/login`, `/register`
+- Public: `/`, `/products`, `/products/:id/:slug`, `/shops/:slug`, `/cart`, `/checkout`, `/login`, `/register`
 - Buyer (signed in): `/account`, `/account/orders`, `/account/profile`
-- Seller: `/seller` (any signed-in user: apply, see application status), and for sellers only `/seller/products`, `/seller/orders`, `/seller/payouts`
-- Admin (admins only): `/admin`, `/admin/shops`, `/admin/shops/:id`, `/admin/products`, `/admin/orders`, `/admin/payouts`, `/admin/disputes`, `/admin/reports`
+- Seller: `/seller` (any signed-in user: apply, see application status), and for sellers only `/seller/products`, `/seller/products/new`, `/seller/products/:id`, `/seller/orders`, `/seller/payouts`
+- Admin (admins only): `/admin`, `/admin/shops`, `/admin/shops/:id`, `/admin/products`, `/admin/products/:id`, `/admin/categories`, `/admin/orders`, `/admin/payouts`, `/admin/disputes`, `/admin/reports`
 
 Pages not built yet show a `PageShell` saying which roadmap step builds them.
 
@@ -127,7 +145,7 @@ Key decisions:
 - [x] Routing and page shells for buyer, seller and admin areas
 - [x] Auth (register, login, JWT cookie, roles, create-admin script)
 - [x] Shops: seller application with private ID documents, admin approval
-- [ ] Products, categories, search
+- [x] Products: categories, seller CRUD with photos, admin approval queue, search and filters
 - [ ] Checkout and Flutterwave payments
 - [ ] Escrow, payouts, ledger
 - [ ] Disputes, reviews, listing reports

@@ -8,7 +8,7 @@ export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 export function uploadFiles(fields) {
   const parse = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: MAX_UPLOAD_BYTES, files: fields.length, fields: 40, fieldSize: 10 * 1024 },
+    limits: { fileSize: MAX_UPLOAD_BYTES, files: fields.reduce((n, f) => n + f.maxCount, 0), fields: 40, fieldSize: 10 * 1024 },
   }).fields(fields);
 
   return (req, res, next) =>

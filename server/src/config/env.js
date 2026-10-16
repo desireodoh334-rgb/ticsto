@@ -15,6 +15,13 @@ export const env = Object.freeze({
   dataEncryptionKey: process.env.DATA_ENCRYPTION_KEY,
   // Where private uploads (seller ID documents) are kept. Never served publicly.
   privateUploadDir: process.env.PRIVATE_UPLOAD_DIR || fileURLToPath(new URL('../../private-uploads/', import.meta.url)),
+  // Product photos (services/imageStore.js). Uploads fail with a clear
+  // message until all three are set.
+  cloudinary: {
+    CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
+    CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
+    CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
+  },
   flutterwave: {
     publicKey: process.env.FLW_PUBLIC_KEY,
     secretKey: process.env.FLW_SECRET_KEY,

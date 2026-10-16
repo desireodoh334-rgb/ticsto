@@ -99,9 +99,14 @@ export default function SellerDashboard() {
 
         {shop.status === 'approved' && (
           <>
-            <p>Your shop is live. Adding products comes next.</p>
-            <p>
-              <Link to={`/shops/${shop.slug}`}>View your public shop page</Link>
+            <p>Your shop is live. Add products and send them for review; they appear on TICSTO once approved.</p>
+            <p className={styles.actionsRow}>
+              <Link to="/seller/products/new" className="btn btn-primary">
+                Add a product
+              </Link>
+              <Link to={`/shops/${shop.slug}`} className="btn btn-secondary">
+                View your shop page
+              </Link>
             </p>
           </>
         )}
