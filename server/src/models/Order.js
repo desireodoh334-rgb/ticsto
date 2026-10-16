@@ -25,12 +25,16 @@ const orderItemSchema = new mongoose.Schema(
     image: String,
     unitPriceUsdCents: cents({ required: true }),
     qty: { type: Number, required: true, min: 1, validate: Number.isInteger },
+    // Rate used for this line (shop override > category > default) and the result.
+    commissionRate: { type: Number, required: true, min: 0, max: 1 },
+    commissionCents: cents({ required: true }),
   },
   { _id: false }
 );
 
 // All amounts are USD cents.
-//   commissionCents = subtotalCents * commissionRate   (shipping is not commissioned)
+//   commissionCents = sum of each item's commission (shipping is not commissioned);
+//                     commissionRate = commissionCents / subtotalCents, for display
 //   totalCents      = subtotalCents + shippingCents (+ processorFeeCents if feePayer = buyer)
 //   sellerNetCents  = subtotalCents + shippingCents - commissionCents (- processorFeeCents if feePayer = seller)
 const amountsSchema = new mongoose.Schema(
@@ -71,6 +75,26 @@ const escrowSchema = new mongoose.Schema(
   { _id: false }
 );
 
+// Stock held for this order while the buyer pays (STOCK_RESERVATION_MINUTES).
+//   held     -> stock taken from the products, waiting for payment
+//   released -> payment didn't arrive in time (or checkout was cancelled); stock returned
+//   consumed -> paid; the stock is the buyer's
+export const RESERVATION_STATUSES = ['held', 'released', 'consumed'];
+
+// Problems an admin must act on, e.g. a payment that arrived after the
+// reserved stock was sold to someone else.
+export const ORDER_FLAG_TYPES = ['refund_needed'];
+const orderFlagSchema = new mongoose.Schema(
+  {
+    type: { type: String, enum: ORDER_FLAG_TYPES, required: true },
+    reason: { type: String, required: true },
+    at: { type: Date, default: Date.now },
+    resolvedAt: Date,
+    resolvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  },
+  { _id: true }
+);
+
 const statusEventSchema = new mongoose.Schema(
   {
     status: { type: String, enum: ORDER_STATUSES, required: true },
@@ -109,6 +133,12 @@ const orderSchema = new mongoose.Schema(
     },
 
     payment: { type: paymentSchema, required: true },
+    reservation: {
+      status: { type: String, enum: RESERVATION_STATUSES, default: 'held' },
+      expiresAt: { type: Date, required: true },
+      releasedAt: Date,
+    },
+    flags: [orderFlagSchema],
     status: { type: String, enum: ORDER_STATUSES, default: 'pending_payment' },
     escrow: { type: escrowSchema, default: () => ({}) },
 
@@ -126,5 +156,7 @@ orderSchema.index({ buyer: 1, createdAt: -1 });
 orderSchema.index({ shop: 1, status: 1, createdAt: -1 });
 orderSchema.index({ 'payment.txRef': 1 });
 orderSchema.index({ 'escrow.status': 1, 'escrow.autoReleaseAt': 1 }); // auto-release job
+orderSchema.index({ 'reservation.status': 1, 'reservation.expiresAt': 1 }); // reservation expiry job
+orderSchema.index({ 'flags.type': 1, 'flags.resolvedAt': 1 });
 
 export const Order = mongoose.model('Order', orderSchema);

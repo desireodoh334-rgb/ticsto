@@ -52,3 +52,20 @@ test('encrypted data fails to decrypt if tampered with', async () => {
   blob[blob.length - 1] ^= 1;
   assert.throws(() => decrypt(blob));
 });
+
+test('ALLOW_CROSS_BORDER and STOCK_RESERVATION_MINUTES are read and checked', async () => {
+  process.env.ALLOW_CROSS_BORDER = 'true';
+  process.env.STOCK_RESERVATION_MINUTES = '20';
+  const on = await import('../src/config/business.js?case=xb-on');
+  assert.equal(on.business.allowCrossBorder, true);
+  assert.equal(on.business.stockReservationMinutes, 20);
+
+  process.env.ALLOW_CROSS_BORDER = 'yes please';
+  await assert.rejects(import('../src/config/business.js?case=xb-bad'), /ALLOW_CROSS_BORDER/);
+  delete process.env.ALLOW_CROSS_BORDER;
+  delete process.env.STOCK_RESERVATION_MINUTES;
+
+  const off = await import('../src/config/business.js?case=xb-default');
+  assert.equal(off.business.allowCrossBorder, false, 'domestic only by default');
+  assert.equal(off.business.stockReservationMinutes, 15);
+});

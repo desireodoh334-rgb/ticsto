@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useCart } from '../../context/CartContext.jsx';
 import { Link, useParams } from 'react-router';
 import Container from '../../components/layout/Container.jsx';
 import NotFoundPage from '../home/NotFoundPage.jsx';
@@ -12,6 +13,9 @@ export default function ProductPage() {
   const { id } = useParams();
   const [state, setState] = useState({ loading: true });
   const [selected, setSelected] = useState(0);
+  const [qty, setQty] = useState(1);
+  const [added, setAdded] = useState(false);
+  const cart = useCart();
 
   useEffect(() => {
     setState({ loading: true });
@@ -57,7 +61,39 @@ export default function ProductPage() {
               <h1>{p.title}</h1>
               <p className={styles.price}>{formatUsd(p.priceUsdCents)}</p>
               <p className={styles.stock}>{p.stock > 0 ? (p.stock <= 5 ? `Only ${p.stock} left` : 'In stock') : 'Out of stock'}</p>
-              <p className={styles.cartNote}>Adding to cart comes in roadmap step 5.</p>
+              {p.stock > 0 && p.shop?.shippingFeeUsdCents != null && (
+                <form
+                  className={styles.addToCart}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    cart.add(p.id, qty);
+                    setAdded(true);
+                  }}
+                >
+                  <label htmlFor="qty">Quantity</label>
+                  <select id="qty" value={qty} onChange={(e) => setQty(Number(e.target.value))}>
+                    {Array.from({ length: Math.min(p.stock, 10) }, (_, i) => i + 1).map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="submit" className="btn btn-primary">
+                    Add to cart
+                  </button>
+                </form>
+              )}
+              {added && (
+                <p className={styles.added} role="status">
+                  <span aria-hidden="true">✓ </span>Added to your cart. <Link to="/cart">View cart</Link>
+                </p>
+              )}
+              {p.shop?.shippingFeeUsdCents == null && <p className={styles.cartNote}>This shop isn’t taking orders yet.</p>}
+              {p.shop?.shippingFeeUsdCents != null && (
+                <p className={styles.shippingNote}>
+                  Shipping: {p.shop.shippingFeeUsdCents === 0 ? 'free' : `${formatUsd(p.shop.shippingFeeUsdCents)} per order from this shop`}
+                </p>
+              )}
               {p.shop && (
                 <p>
                   Sold by <Link to={`/shops/${p.shop.slug}`}>{p.shop.name}</Link>, {countryName(p.shop.country)}

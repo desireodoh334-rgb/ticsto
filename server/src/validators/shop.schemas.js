@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { business } from '../config/business.js';
 import { PAYOUT_METHODS } from '../models/Shop.js';
+import { dollarsToCents } from './product.schemas.js';
 
 const text = (label, max, { required = true } = {}) => {
   const base = z.string().trim().max(max, `${label} must be ${max} characters or fewer.`);
@@ -48,4 +49,14 @@ export const rejectSchema = z.object({
     .trim()
     .min(5, 'Tell the seller why, so they can fix it.')
     .max(1000, 'Reason must be 1000 characters or fewer.'),
+});
+
+export const shippingSchema = z.object({
+  shippingFee: z
+    .string({ error: 'Enter a shipping fee in US dollars (0 for free shipping).' })
+    .trim()
+    .transform((v) => v.replace(/^\$/, ''))
+    .pipe(z.string().regex(/^\d{1,5}(\.\d{1,2})?$/, 'Enter a shipping fee in US dollars, e.g. 5.00 (0 for free shipping).'))
+    .transform(dollarsToCents)
+    .refine((c) => c <= 100_000, 'Shipping fee must be $1,000 or less.'),
 });

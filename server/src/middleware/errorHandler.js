@@ -19,6 +19,7 @@ export function errorHandler(err, _req, res, _next) {
     error: {
       message: status >= 500 && env.isProduction ? 'Internal server error' : message,
       ...(err.fields && { fields: err.fields }),
+      ...(err.quote && { quote: err.quote }),
     },
   });
 }

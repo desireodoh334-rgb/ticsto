@@ -5,6 +5,7 @@ import StatusBadge from '../../components/StatusBadge.jsx';
 import { api } from '../../api/client.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import ApplicationForm from './ApplicationForm.jsx';
+import ShippingForm from './ShippingForm.jsx';
 import styles from './Seller.module.css';
 
 const PAYOUT_METHODS = { bank: 'Bank account', mobile_money: 'Mobile money' };
@@ -99,6 +100,7 @@ export default function SellerDashboard() {
 
         {shop.status === 'approved' && (
           <>
+            <ShippingForm shop={shop} onSaved={(updated) => setState((s) => ({ ...s, shop: updated }))} />
             <p>Your shop is live. Add products and send them for review; they appear on TICSTO once approved.</p>
             <p className={styles.actionsRow}>
               <Link to="/seller/products/new" className="btn btn-primary">

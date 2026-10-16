@@ -38,6 +38,10 @@ const shopSchema = new mongoose.Schema(
 
     payout: payoutDetailsSchema,
 
+    // One flat shipping fee per order from this shop, in US cents.
+    // null = not set yet; buyers can't check out from the shop until it is.
+    shippingFeeUsdCents: { type: Number, min: 0, default: null, validate: { validator: (v) => v === null || Number.isInteger(v), message: 'Shipping fee must be whole cents' } },
+
     // null = use the category rate, then the default in config/business.js
     commissionRateOverride: { type: Number, min: 0, max: 1, default: null },
 

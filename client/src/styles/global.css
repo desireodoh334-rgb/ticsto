@@ -71,12 +71,19 @@ a:hover {
   cursor: pointer;
 }
 
+/* Disabled: faded, no pointer, and the hover colors don't apply. */
+.btn:disabled,
+.btn[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .btn-primary {
   background: var(--color-brand);
   color: var(--color-on-brand);
 }
 
-.btn-primary:hover {
+.btn-primary:hover:not(:disabled) {
   background: var(--color-brand-hover);
   color: var(--color-on-brand);
 }
@@ -91,7 +98,7 @@ a:hover {
   border-color: var(--color-brand);
 }
 
-.btn-secondary:hover {
+.btn-secondary:hover:not(:disabled) {
   background: var(--color-brand-subtle);
   color: var(--color-brand-hover);
   border-color: var(--color-brand-hover);
