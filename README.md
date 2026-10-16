@@ -63,6 +63,13 @@ White and red. All colors are defined once as CSS variables in `client/src/style
 
 Run `npm run check:colors` in `client/` to catch hard-coded colors outside `tokens.css`.
 
+**Home page** (`client/src/features/home/`): photo hero, trust strip, how it works for buyers and sellers, category grid, seller call-to-action, dark footer.
+
+- **Photos**: `client/public/images/` holds `hero.jpg`, `buyers.jpg`, `sellers.jpg` and `community.jpg`. The current ones are placeholders. The README in that folder says what each photo should show and its size. Replace a file with the same name to swap a photo. `npm run check:images` fails if any image is 300 KB or more.
+- **Hero readability**: a dark overlay (`--color-overlay-strong`) sits behind the hero text. It keeps white text at 11.5:1 even over a pure white photo.
+- **Motion**: sections fade in on scroll (`hooks/useReveal.js`). With `prefers-reduced-motion`, or without JavaScript, everything is simply visible.
+- **Claims**: the trust and how-it-works copy only states what the platform's rules do (ID-checked shops, reviewed listings, one checkout through Flutterwave, payment held until shipping). There are no statistics or testimonials.
+
 ## Auth
 
 - `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `PATCH /api/auth/me` (name, country, phone).

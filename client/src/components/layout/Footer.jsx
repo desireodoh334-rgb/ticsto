@@ -1,14 +1,64 @@
+import { Link } from 'react-router';
 import Container from './Container.jsx';
 import styles from './Footer.module.css';
+
+const COLUMNS = [
+  {
+    title: 'Shop',
+    links: [
+      { to: '/products', label: 'All products' },
+      { to: '/cart', label: 'Your cart' },
+      { to: '/account/orders', label: 'My orders' },
+    ],
+  },
+  {
+    title: 'Sell',
+    links: [
+      { to: '/seller', label: 'Sell on TICSTO' },
+      { to: '/seller/products', label: 'Seller dashboard' },
+    ],
+  },
+  {
+    title: 'Account',
+    links: [
+      { to: '/login', label: 'Sign in' },
+      { to: '/register', label: 'Create an account' },
+      { to: '/account/profile', label: 'Profile' },
+    ],
+  },
+];
 
 export default function Footer() {
   const year = new Date().getFullYear();
   return (
     <footer className={styles.footer}>
-      <Container className={styles.inner}>
-        <p className={styles.brand}>TICSTO</p>
-        <p className={styles.tagline}>A marketplace for Africa.</p>
-        <p className={styles.copy}>© {year} TICSTO. All rights reserved.</p>
+      <Container>
+        <div className={styles.top}>
+          <div className={styles.about}>
+            <Link to="/" className={styles.brand} aria-label="TICSTO home">
+              TICSTO
+            </Link>
+            <p className={styles.tagline}>Where African sellers and buyers do business. Verified shops, one checkout, and payments held until your order ships.</p>
+          </div>
+          <nav className={styles.columns} aria-label="Footer">
+            {COLUMNS.map((col) => (
+              <div key={col.title}>
+                <h2 className={styles.colTitle}>{col.title}</h2>
+                <ul className={styles.links}>
+                  {col.links.map((l) => (
+                    <li key={l.to}>
+                      <Link to={l.to}>{l.label}</Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
+        </div>
+        <div className={styles.bottom}>
+          <p>© {year} TICSTO. All rights reserved.</p>
+          <p>Prices in US dollars.</p>
+        </div>
       </Container>
     </footer>
   );
