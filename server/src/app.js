@@ -6,11 +6,15 @@ import healthRoutes from './routes/health.routes.js';
 import { authRoutes } from './routes/auth.routes.js';
 import { shopRoutes } from './routes/shop.routes.js';
 import adminRoutes from './routes/admin.routes.js';
+import productRoutes from './routes/product.routes.js';
+import sellerProductRoutes from './routes/sellerProduct.routes.js';
+import { cloudinaryStore } from './services/imageStore.js';
 import { loadUser } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 
-export function createApp({ authRateLimit, applyRateLimit } = {}) {
+export function createApp({ authRateLimit, applyRateLimit, imageStore = cloudinaryStore } = {}) {
   const app = express();
+  app.locals.imageStore = imageStore;
 
   app.disable('x-powered-by');
   // credentials: the browser sends the session cookie to the API.
@@ -22,6 +26,8 @@ export function createApp({ authRateLimit, applyRateLimit } = {}) {
   app.use('/api/health', healthRoutes);
   app.use('/api/auth', authRoutes({ rateLimitPerWindow: authRateLimit }));
   app.use('/api/shops', shopRoutes({ applyRateLimit }));
+  app.use('/api/products', productRoutes);
+  app.use('/api/seller/products', sellerProductRoutes);
   app.use('/api/admin', adminRoutes);
 
   app.use(notFound);

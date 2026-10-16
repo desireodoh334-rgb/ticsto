@@ -1,4 +1,7 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import Container from '../../components/layout/Container.jsx';
+import { api } from '../../api/client.js';
 import styles from './HomePage.module.css';
 
 const BUYER_STEPS = [
@@ -22,6 +25,30 @@ const SELLER_POINTS = [
   'One simple commission on the items you sell, nothing on shipping.',
 ];
 
+function Categories() {
+  const [categories, setCategories] = useState([]);
+  useEffect(() => {
+    api('/products/categories').then((d) => setCategories(d.categories)).catch(() => {});
+  }, []);
+  if (!categories.length) return null;
+  return (
+    <section className={styles.section} aria-labelledby="categories-title">
+      <Container>
+        <h2 id="categories-title">Shop by category</h2>
+        <ul className={styles.categories}>
+          {categories.map((c) => (
+            <li key={c.slug}>
+              <Link to={`/products?category=${c.slug}`} className={styles.category}>
+                {c.name}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Container>
+    </section>
+  );
+}
+
 export default function HomePage() {
   return (
     <>
@@ -35,15 +62,17 @@ export default function HomePage() {
             A marketplace where buyers pay safely and sellers get paid on time.
           </p>
           <div className={styles.actions}>
-            <a href="#how-it-works" className="btn btn-primary">
-              See how it works
-            </a>
+            <Link to="/products" className="btn btn-primary">
+              Start shopping
+            </Link>
             <a href="#sell" className="btn btn-secondary">
               Sell on TICSTO
             </a>
           </div>
         </Container>
       </section>
+
+      <Categories />
 
       <section id="how-it-works" className={styles.section} aria-labelledby="how-title">
         <Container>

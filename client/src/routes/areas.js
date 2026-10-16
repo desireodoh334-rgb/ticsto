@@ -17,6 +17,7 @@ export const ADMIN_LINKS = [
   { to: '/admin', label: 'Dashboard', end: true },
   { to: '/admin/shops', label: 'Shop approvals' },
   { to: '/admin/products', label: 'Product approvals' },
+  { to: '/admin/categories', label: 'Categories' },
   { to: '/admin/orders', label: 'Orders' },
   { to: '/admin/payouts', label: 'Payouts' },
   { to: '/admin/disputes', label: 'Disputes' },

@@ -43,6 +43,8 @@ export const imageSchema = new mongoose.Schema(
   {
     url: { type: String, required: true, trim: true },
     alt: { type: String, trim: true },
+    // Image store id (Cloudinary public_id), used to delete the file.
+    publicId: { type: String, trim: true },
   },
   { _id: false }
 );

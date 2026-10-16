@@ -1,4 +1,4 @@
-import { User } from '../models/index.js';
+import { Shop, User } from '../models/index.js';
 import { HttpError } from '../utils/HttpError.js';
 import { SESSION_COOKIE, verifySession } from '../utils/token.js';
 
@@ -25,4 +25,15 @@ export function requireRole(...roles) {
     }
     next();
   };
+}
+
+// For seller routes: the user must own an approved shop. Sets req.shop.
+export async function requireApprovedShop(req, _res, next) {
+  if (!req.user) return next(new HttpError(401, 'Please sign in to continue.'));
+  const shop = await Shop.findOne({ owner: req.user.id });
+  if (!shop || shop.status !== 'approved') {
+    return next(new HttpError(403, shop?.status === 'suspended' ? 'Your shop is suspended. Please contact TICSTO support.' : 'You need an approved shop to do that.'));
+  }
+  req.shop = shop;
+  next();
 }
