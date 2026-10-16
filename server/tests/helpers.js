@@ -1,10 +1,16 @@
 // Import this first in every test file: it sets test config before the app loads.
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'test-secret-that-is-at-least-32-characters-long';
 process.env.JWT_EXPIRES_IN = '7d';
+process.env.DATA_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+process.env.PRIVATE_UPLOAD_DIR = mkdtempSync(join(tmpdir(), 'ticsto-private-'));
+delete process.env.SELLER_COUNTRIES; // default: Nigeria only
 
 let mongo;
 

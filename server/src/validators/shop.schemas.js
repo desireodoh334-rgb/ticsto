@@ -1,0 +1,51 @@
+import { z } from 'zod';
+import { business } from '../config/business.js';
+import { PAYOUT_METHODS } from '../models/Shop.js';
+
+const text = (label, max, { required = true } = {}) => {
+  const base = z.string().trim().max(max, `${label} must be ${max} characters or fewer.`);
+  return required ? z.string({ error: `Enter ${label.toLowerCase()}.` }).trim().min(1, `Enter ${label.toLowerCase()}.`).max(max, `${label} must be ${max} characters or fewer.`) : base.optional();
+};
+
+// Flat field names, because the application is sent as multipart form data.
+export const applicationSchema = z
+  .object({
+    shopName: text('Business name', 80).refine((v) => /[a-z0-9]/i.test(v), 'Business name needs at least one letter or number.'),
+    description: text('Description', 2000, { required: false }),
+    legalName: text('Your full name', 120),
+    phone: z
+      .string({ error: 'Enter your phone number.' })
+      .trim()
+      .regex(/^\+?[0-9 ()-]{6,30}$/, 'Enter a valid phone number, e.g. +234 801 234 5678.'),
+    addressLine1: text('Street address', 200),
+    addressLine2: text('Address line 2', 200, { required: false }),
+    city: text('City', 100),
+    region: text('State or region', 100),
+    postalCode: text('Postal code', 20, { required: false }),
+    country: z
+      .string({ error: 'Choose your country.' })
+      .trim()
+      .toUpperCase()
+      .refine((c) => business.sellerCountries.includes(c), 'TICSTO doesn’t accept sellers from this country yet.'),
+    payoutMethod: z.enum(PAYOUT_METHODS, { error: 'Choose how you want to be paid.' }),
+    payoutProvider: text('Bank or mobile money provider', 80),
+    payoutAccountName: text('Account name', 120),
+    payoutAccountNumber: z
+      .string({ error: 'Enter your account number.' })
+      .transform((v) => v.replace(/[\s-]/g, ''))
+      .pipe(z.string().regex(/^\d{6,20}$/, 'Enter the account number using digits only.')),
+  })
+  .superRefine((data, ctx) => {
+    // Nigerian bank accounts (NUBAN) are exactly 10 digits.
+    if (data.country === 'NG' && data.payoutMethod === 'bank' && data.payoutAccountNumber.length !== 10) {
+      ctx.addIssue({ code: 'custom', path: ['payoutAccountNumber'], message: 'Nigerian bank account numbers have 10 digits.' });
+    }
+  });
+
+export const rejectSchema = z.object({
+  reason: z
+    .string({ error: 'Tell the seller why, so they can fix it.' })
+    .trim()
+    .min(5, 'Tell the seller why, so they can fix it.')
+    .max(1000, 'Reason must be 1000 characters or fewer.'),
+});

@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { fileURLToPath } from 'node:url';
 
 const nodeEnv = process.env.NODE_ENV || 'development';
 
@@ -10,6 +11,10 @@ export const env = Object.freeze({
   mongoUri: process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/ticsto',
   jwtSecret: process.env.JWT_SECRET,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  // 32-byte key (base64) that encrypts seller ID documents and payout account numbers.
+  dataEncryptionKey: process.env.DATA_ENCRYPTION_KEY,
+  // Where private uploads (seller ID documents) are kept. Never served publicly.
+  privateUploadDir: process.env.PRIVATE_UPLOAD_DIR || fileURLToPath(new URL('../../private-uploads/', import.meta.url)),
   flutterwave: {
     publicKey: process.env.FLW_PUBLIC_KEY,
     secretKey: process.env.FLW_SECRET_KEY,
@@ -28,6 +33,17 @@ export function assertAuthConfig() {
     throw new Error(
       'JWT_SECRET in server/.env is missing, still the example value, or shorter than 32 characters. ' +
         'Generate one with: node -e "console.log(require(\'crypto\').randomBytes(64).toString(\'hex\'))"'
+    );
+  }
+}
+
+// Called at startup: seller documents can't be stored without this key.
+export function assertEncryptionConfig() {
+  const key = env.dataEncryptionKey ? Buffer.from(env.dataEncryptionKey, 'base64') : null;
+  if (!key || key.length !== 32) {
+    throw new Error(
+      'DATA_ENCRYPTION_KEY in server/.env is missing or not a 32-byte base64 key. ' +
+        'Generate one with: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'base64\'))"'
     );
   }
 }

@@ -19,7 +19,7 @@ copy .env.example .env # first time only, then fill in values
 npm run dev
 ```
 
-Runs on http://localhost:5000 and restarts automatically when files change. It won't start until `JWT_SECRET` in `server/.env` is set (see `.env.example`).
+Runs on http://localhost:5000 and restarts automatically when files change. It won't start until `JWT_SECRET` and `DATA_ENCRYPTION_KEY` in `server/.env` are set (see `.env.example`).
 
 Create the first admin once (asks for the password in the terminal, hidden):
 
@@ -72,14 +72,31 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 - Server guards: `requireAuth` and `requireRole(...roles)` in `server/src/middleware/auth.js`. Client guards (`client/src/routes/RequireAuth.jsx`) only hide pages; the API enforces access.
 - Deployment note: the cookie is SameSite=Lax, so the web app and the API must be on the same site (e.g. `ticsto.com` and `api.ticsto.com`). Behind a proxy, Express's `trust proxy` must be set so rate limiting sees real IPs (step 11).
 
+## Shops and seller approval
+
+- A signed-in buyer applies at `/seller`: business name and description, full name (as on ID), phone, address, country, payout account, a government ID photo (required) and a business registration (optional).
+- Seller countries come from `SELLER_COUNTRIES` (default `NG`). Each country needs a payout currency in `PAYOUT_CURRENCIES` (`server/src/config/business.js`).
+- Admins review at `/admin/shops`. **Approve** makes the shop public at `/shops/:slug` and turns the owner into a `seller`. **Request changes** needs a reason, which the seller sees; they can then fix the details and resubmit.
+- Admin accounts can't apply.
+
+**Private data**
+
+- ID and registration files are checked by their content (JPEG/PNG/WebP for the ID; PDF is also allowed for registration), up to 5 MB each.
+- Files are encrypted (AES-256-GCM, `DATA_ENCRYPTION_KEY`) before they're written, under random names, in `PRIVATE_UPLOAD_DIR`. That folder is git-ignored and never served.
+- The only way to read a file is `GET /api/admin/shops/:id/documents/:docId`, which requires an admin and responds with `no-store`.
+- Private details live in a separate `ShopVerification` collection, so public shop queries can't return them. `GET /api/shops/:slug` returns only name, slug, description, country, rating and join date.
+- The full payout account number is stored encrypted. Sellers and admins see only the last 4 digits. Step 8 uses the full number to register the account with Flutterwave.
+- When a seller replaces a document, the old file is deleted.
+- Before deployment the local-disk storage must be swapped for a private cloud bucket (see NEEDS.md), because files on a server's local disk can be lost on redeploys.
+
 ## Client pages
 
 Routes are in `client/src/routes/AppRoutes.jsx` (React Router). Areas and their side-nav links are in `client/src/routes/areas.js`:
 
 - Public: `/`, `/products`, `/products/:slug`, `/shops/:slug`, `/cart`, `/checkout`, `/login`, `/register`
 - Buyer (signed in): `/account`, `/account/orders`, `/account/profile`
-- Seller: `/seller` (any signed-in user; the place to apply in step 3), and for sellers only `/seller/shop`, `/seller/products`, `/seller/orders`, `/seller/payouts`
-- Admin (admins only): `/admin`, `/admin/shops`, `/admin/products`, `/admin/orders`, `/admin/payouts`, `/admin/disputes`, `/admin/reports`
+- Seller: `/seller` (any signed-in user: apply, see application status), and for sellers only `/seller/products`, `/seller/orders`, `/seller/payouts`
+- Admin (admins only): `/admin`, `/admin/shops`, `/admin/shops/:id`, `/admin/products`, `/admin/orders`, `/admin/payouts`, `/admin/disputes`, `/admin/reports`
 
 Pages not built yet show a `PageShell` saying which roadmap step builds them.
 
@@ -109,7 +126,7 @@ Key decisions:
 - [x] Design tokens, global styles, layout (header, footer, container) and home page
 - [x] Routing and page shells for buyer, seller and admin areas
 - [x] Auth (register, login, JWT cookie, roles, create-admin script)
-- [ ] Shops and seller approval
+- [x] Shops: seller application with private ID documents, admin approval
 - [ ] Products, categories, search
 - [ ] Checkout and Flutterwave payments
 - [ ] Escrow, payouts, ledger

@@ -22,6 +22,39 @@ function readEnum(name, allowed, fallback) {
   return raw;
 }
 
+// Currency each supported seller country is paid out in. A country must be
+// listed here before it can be added to SELLER_COUNTRIES.
+export const PAYOUT_CURRENCIES = Object.freeze({
+  NG: 'NGN',
+  GH: 'GHS',
+  KE: 'KES',
+  ZA: 'ZAR',
+  UG: 'UGX',
+  TZ: 'TZS',
+  RW: 'RWF',
+  ZM: 'ZMW',
+  MW: 'MWK',
+  EG: 'EGP',
+  CM: 'XAF',
+  CI: 'XOF',
+  SN: 'XOF',
+});
+
+// Comma-separated ISO country codes, e.g. "NG,GH,KE".
+function readCountryList(name, fallback) {
+  const raw = process.env[name];
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const codes = [...new Set(raw.split(',').map((c) => c.trim().toUpperCase()).filter(Boolean))];
+  const unknown = codes.filter((c) => !PAYOUT_CURRENCIES[c]);
+  if (unknown.length || codes.length === 0) {
+    throw new Error(
+      `Invalid ${name}: "${raw}". Supported: ${Object.keys(PAYOUT_CURRENCIES).join(', ')} ` +
+        '(add a country to PAYOUT_CURRENCIES in config/business.js first).'
+    );
+  }
+  return codes;
+}
+
 export const business = Object.freeze({
   baseCurrency: 'USD',
 
@@ -33,6 +66,9 @@ export const business = Object.freeze({
   escrowDays: readNumber('ESCROW_DAYS', 14, { min: 1 }),
 
   processorFeePayer: readEnum('PROCESSOR_FEE_PAYER', FEE_PAYERS, 'platform'),
+
+  // Countries a seller's shop can be based in. Default: Nigeria only.
+  sellerCountries: Object.freeze(readCountryList('SELLER_COUNTRIES', ['NG'])),
 
   // FX rate is locked when the payout is sent; TICSTO absorbs any difference.
   fxRiskBearer: 'platform',

@@ -24,3 +24,31 @@ test('passwords longer than 72 bytes are fully checked', async () => {
   const hash = await hashPassword(base + 'A');
   assert.equal(await verifyPassword(base + 'B', hash), false);
 });
+
+test('SELLER_COUNTRIES accepts supported countries and rejects others', async () => {
+  process.env.SELLER_COUNTRIES = 'ng, gh';
+  const ok = await import('../src/config/business.js?case=ok');
+  assert.deepEqual(ok.business.sellerCountries, ['NG', 'GH']);
+
+  process.env.SELLER_COUNTRIES = 'NG,XX';
+  await assert.rejects(import('../src/config/business.js?case=bad'), /SELLER_COUNTRIES/);
+  delete process.env.SELLER_COUNTRIES;
+});
+
+test('assertEncryptionConfig requires a 32-byte key', async () => {
+  const saved = process.env.DATA_ENCRYPTION_KEY;
+  for (const value of ['', 'short', Buffer.alloc(16).toString('base64')]) {
+    process.env.DATA_ENCRYPTION_KEY = value;
+    const { assertEncryptionConfig } = await import(`../src/config/env.js?enc=${encodeURIComponent(value)}`);
+    assert.throws(assertEncryptionConfig, /DATA_ENCRYPTION_KEY/);
+  }
+  process.env.DATA_ENCRYPTION_KEY = saved;
+});
+
+test('encrypted data fails to decrypt if tampered with', async () => {
+  const { encrypt, decrypt } = await import('../src/utils/encryption.js');
+  const blob = encrypt(Buffer.from('account 0123456789'));
+  assert.equal(decrypt(blob).toString(), 'account 0123456789');
+  blob[blob.length - 1] ^= 1;
+  assert.throws(() => decrypt(blob));
+});
