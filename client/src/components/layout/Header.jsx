@@ -1,22 +1,24 @@
 import { NavLink, useNavigate } from 'react-router';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { useCart } from '../../context/CartContext.jsx';
 import Container from './Container.jsx';
 import Logo from './Logo.jsx';
 import styles from './Header.module.css';
 
-function navLinks(user) {
+function navLinks(user, cartCount) {
   const links = [
     { to: '/products', label: 'Shop' },
     { to: '/seller', label: user?.role === 'seller' ? 'Seller' : 'Sell on TICSTO' },
   ];
   if (user?.role === 'admin') links.push({ to: '/admin', label: 'Admin' });
-  links.push({ to: '/cart', label: 'Cart' });
+  links.push({ to: '/cart', label: cartCount ? `Cart (${cartCount})` : 'Cart', ariaLabel: cartCount ? `Cart, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}` : undefined });
   links.push(user ? { to: '/account', label: 'My account' } : { to: '/login', label: 'Sign in' });
   return links;
 }
 
 export default function Header() {
   const { user, loading, logout } = useAuth();
+  const { count } = useCart();
   const navigate = useNavigate();
 
   async function onSignOut() {
@@ -30,9 +32,9 @@ export default function Header() {
         <Logo />
         <nav aria-label="Main">
           <ul className={styles.nav}>
-            {navLinks(loading ? null : user).map((link) => (
+            {navLinks(loading ? null : user, count).map((link) => (
               <li key={link.to}>
-                <NavLink to={link.to} className={styles.link}>
+                <NavLink to={link.to} className={styles.link} aria-label={link.ariaLabel}>
                   {link.label}
                 </NavLink>
               </li>

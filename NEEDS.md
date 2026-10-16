@@ -24,6 +24,7 @@ Status: ⏳ waiting on you · ✅ done · 💤 not needed yet
 | # | Item | Variable | Where | Status |
 |---|---|---|---|---|
 | 2.5 | Email provider (e.g. Resend, Brevo, SendGrid) for email verification and password reset. Deferred; not needed until we add those. | `EMAIL_API_KEY`, `EMAIL_FROM` | `server/.env` | 💤 |
+| 6.0 | Decision before step 6: are buyers charged in US$ or in their local currency (e.g. NGN)? | — | answer in chat | ⏳ before step 6 |
 | 6.1 | Flutterwave account, **test mode** keys only (Dashboard → Settings → API Keys, with test mode on) | `FLW_PUBLIC_KEY`, `FLW_SECRET_KEY`, `FLW_ENCRYPTION_KEY` | `server/.env` | 💤 |
 | 6.2 | Flutterwave test public key for the browser checkout | `VITE_FLW_PUBLIC_KEY` | `client/.env` | 💤 |
 | 6.3 | Webhook secret hash you choose and enter in the Flutterwave dashboard webhook settings | `FLW_WEBHOOK_HASH` | `server/.env` | 💤 |
@@ -57,6 +58,12 @@ Approved by you on 2026-10-13. Ask before changing any of these.
 | 3.6 | Seller ID documents go to a private AWS S3 bucket before deployment (step 11). (2026-10-16) |
 | 4.1 | Categories (flat, 5% default commission, per-category override supported): Fashion, Electronics, Phones & Accessories, Beauty, Home & Kitchen, Furniture, Shoes & Bags, Health & Personal Care, Baby & Kids, Sports, Automotive, Books, Food, Agricultural Products, Other. No Services in v1 (escrow assumes shipping). Seeded as data. (2026-10-16) |
 | 4.5 | A product needs at least one photo before it can be sent for review. Only drafts can be deleted; other products are archived. (Claude's default, 2026-10-16; say if you want it different.) |
+| 5.1 | Buyers must sign in to check out; the cart works without signing in. (2026-10-16) |
+| 5.2 | A cart with several shops becomes one order per shop, paid in one payment. (2026-10-16) |
+| 5.3 | Each seller sets one flat shipping fee per order, in US$ (0 = free). Buyers can't order from a shop until it's set. (2026-10-16) |
+| 5.4 | Domestic only for v1, as a setting: `ALLOW_CROSS_BORDER=false`. (2026-10-16) |
+| 5.5 | Stock is reserved for 15 minutes during payment (`STOCK_RESERVATION_MINUTES`). If payment succeeds after the stock sold out anyway, the order is flagged for refund, shown at Admin > Orders and logged. (2026-10-16) |
+| 5.6 | Prices shown in US$ only for now; the local-currency estimate comes with Flutterwave rates in step 6. (2026-10-16) |
 | 4.2 | Changing an approved product's title, description, images or category sends it back to the approval queue; price and stock changes don't. |
 | 4.3 | Product photos: up to 8 images, 5 MB each, JPEG/PNG/WebP. |
 | 4.4 | Search uses MongoDB's built-in text search for now. |

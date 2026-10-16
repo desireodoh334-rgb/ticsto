@@ -8,5 +8,7 @@ export function publicUser(user) {
     country: user.country,
     phone: user.phone ?? '',
     emailVerified: user.emailVerified,
+    // Saved delivery address(es), for prefilling checkout. Only sent to the user themselves.
+    addresses: (user.addresses ?? []).map(({ fullName, phone, line1, line2, city, region, postalCode, country }) => ({ fullName, phone, line1, line2, city, region, postalCode, country })),
   };
 }

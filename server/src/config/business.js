@@ -40,6 +40,13 @@ export const PAYOUT_CURRENCIES = Object.freeze({
   SN: 'XOF',
 });
 
+function readBool(name, fallback) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === '') return fallback;
+  if (!['true', 'false'].includes(raw.toLowerCase())) throw new Error(`Invalid ${name}: "${raw}" (expected true or false)`);
+  return raw.toLowerCase() === 'true';
+}
+
 // Comma-separated ISO country codes, e.g. "NG,GH,KE".
 function readCountryList(name, fallback) {
   const raw = process.env[name];
@@ -69,6 +76,12 @@ export const business = Object.freeze({
 
   // Countries a seller's shop can be based in. Default: Nigeria only.
   sellerCountries: Object.freeze(readCountryList('SELLER_COUNTRIES', ['NG'])),
+
+  // false = domestic only: the delivery address must be in the shop's country.
+  allowCrossBorder: readBool('ALLOW_CROSS_BORDER', false),
+
+  // How long checkout holds stock while the buyer pays.
+  stockReservationMinutes: readNumber('STOCK_RESERVATION_MINUTES', 15, { min: 5, max: 60 }),
 
   // FX rate is locked when the payout is sent; TICSTO absorbs any difference.
   fxRiskBearer: 'platform',

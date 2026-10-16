@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { business } from '../config/business.js';
 import { PRODUCT_STATUSES } from '../models/Product.js';
-import { Category, Product } from '../models/index.js';
+import { Category, Order, Product } from '../models/index.js';
 import { HttpError } from '../utils/HttpError.js';
 
 function productId(req) {
@@ -80,4 +80,25 @@ export async function updateCategory(req, res) {
   const category = await Category.findByIdAndUpdate(req.params.id, req.body, { returnDocument: 'after', runValidators: true });
   if (!category) throw new HttpError(404, 'Category not found.');
   res.json({ category: { id: category.id, name: category.name, slug: category.slug, commissionRate: category.commissionRate, isActive: category.isActive } });
+}
+
+// Orders an admin must act on, e.g. paid after the stock sold out.
+export async function listFlaggedOrders(_req, res) {
+  const orders = await Order.find({ flags: { $elemMatch: { type: 'refund_needed', resolvedAt: null } } })
+    .sort({ updatedAt: -1 })
+    .limit(200)
+    .populate('buyer', 'name email')
+    .populate('shop', 'name slug');
+  res.json({
+    orders: orders.map((o) => ({
+      id: o.id,
+      orderNumber: o.orderNumber,
+      status: o.status,
+      totalCents: o.amounts.totalCents,
+      buyer: o.buyer && { name: o.buyer.name, email: o.buyer.email },
+      shop: o.shop && { name: o.shop.name, slug: o.shop.slug },
+      flags: o.flags.filter((f) => !f.resolvedAt).map((f) => ({ type: f.type, reason: f.reason, at: f.at })),
+      createdAt: o.createdAt,
+    })),
+  });
 }

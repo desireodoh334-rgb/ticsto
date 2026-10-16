@@ -107,12 +107,34 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 - Until `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET` are set, uploads are refused with "Photo uploads aren't available yet…". The server logs which variables are missing at startup and on each attempt.
 - Photos are shown through Cloudinary transformations: resized, compressed, and with metadata such as GPS location stripped.
 
+## Cart and checkout
+
+- **Cart**: kept in the browser (`localStorage`, product ids and quantities only). Every time it's shown, the server prices it (`POST /api/cart/quote`), so prices always come from the database. Lines are grouped by shop, and every problem is listed: sold out, not enough stock, item no longer available, shop has no shipping fee yet, delivery outside the shop's country, buying from your own shop.
+- **Shipping**: each seller sets one flat fee per order in US$ on their dashboard (0 = free). Buyers can't check out from a shop until it's set.
+- **Checkout**: needs a signed-in buyer. `POST /api/checkout` creates one order per shop, all sharing one `checkoutId` and one payment reference (`ticsto-<checkoutId>`), so the buyer pays once. Checkout stops (409) if the total differs from what the buyer saw.
+- **Domestic only by default**: the delivery address must be in the shop's country. Set `ALLOW_CROSS_BORDER=true` to allow cross-border orders.
+- **Money** (USD cents, `server/src/services/pricing.js`):
+  - commission is worked out per line on the item price only, with the shop's override first, then the category's, then `COMMISSION_RATE`;
+  - rounding is half up in whole-number arithmetic;
+  - seller net = items + shipping − commission.
+
+**Stock reservation** (`server/src/services/stock.js`)
+
+- **Placing an order** takes the stock straight away for `STOCK_RESERVATION_MINUTES` (default 15). Each product's stock is updated with a single "only if enough is left" database operation, so two buyers can never both get the last item. If one line fails, the lines already taken are put back.
+- **When time runs out**: a job runs every minute and gives the stock back to unpaid orders, which are then cancelled. Cancelling, or starting a new checkout, also releases it.
+- **Payment arrives** (step 6 calls `claimStockForPaidOrder`):
+  - if the reservation is still held, the stock is kept;
+  - if the reservation had expired, it tries to take the stock again;
+  - if the stock has sold out meanwhile, the order is **flagged `refund_needed`**. It's listed at `/admin/orders` and logged as `REFUND NEEDED`.
+- **Limits**: one active checkout per buyer, and checkouts are rate-limited (20 per 15 minutes), so nobody can hold all the stock.
+- **Known limit**: without database transactions, a server crash in the moment between cancelling an order and returning its stock would lose that stock (never double it). Step 11 can add transactions on a MongoDB replica set or Atlas.
+
 ## Client pages
 
 Routes are in `client/src/routes/AppRoutes.jsx` (React Router). Areas and their side-nav links are in `client/src/routes/areas.js`:
 
-- Public: `/`, `/products`, `/products/:id/:slug`, `/shops/:slug`, `/cart`, `/checkout`, `/login`, `/register`
-- Buyer (signed in): `/account`, `/account/orders`, `/account/profile`
+- Public: `/`, `/products`, `/products/:id/:slug`, `/cart`, `/shops/:slug`, `/cart`, `/checkout`, `/login`, `/register`
+- Buyer (signed in): `/account`, `/account/orders`, `/account/profile`, `/checkout`, `/checkout/:checkoutId`
 - Seller: `/seller` (any signed-in user: apply, see application status), and for sellers only `/seller/products`, `/seller/products/new`, `/seller/products/:id`, `/seller/orders`, `/seller/payouts`
 - Admin (admins only): `/admin`, `/admin/shops`, `/admin/shops/:id`, `/admin/products`, `/admin/products/:id`, `/admin/categories`, `/admin/orders`, `/admin/payouts`, `/admin/disputes`, `/admin/reports`
 
@@ -146,6 +168,7 @@ Key decisions:
 - [x] Auth (register, login, JWT cookie, roles, create-admin script)
 - [x] Shops: seller application with private ID documents, admin approval
 - [x] Products: categories, seller CRUD with photos, admin approval queue, search and filters
-- [ ] Checkout and Flutterwave payments
+- [x] Cart (client-side) and checkout: one order per shop, flat shipping per shop, 15-minute stock reservation, domestic-only setting
+- [ ] Flutterwave payments (test mode)
 - [ ] Escrow, payouts, ledger
 - [ ] Disputes, reviews, listing reports

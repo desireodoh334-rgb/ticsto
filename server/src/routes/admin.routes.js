@@ -4,6 +4,7 @@ import {
   approveProduct,
   getProductForReview,
   listAllCategories,
+  listFlaggedOrders,
   listProducts,
   rejectProduct,
   updateCategory,
@@ -28,6 +29,8 @@ router.get('/products', listProducts);
 router.get('/products/:id', getProductForReview);
 router.post('/products/:id/approve', approveProduct);
 router.post('/products/:id/reject', validateBody(rejectSchema), rejectProduct);
+
+router.get('/orders/flagged', listFlaggedOrders);
 
 router.get('/categories', listAllCategories);
 router.patch('/categories/:id', validateBody(categoryUpdateSchema), updateCategory);

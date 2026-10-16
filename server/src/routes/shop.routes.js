@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { getMeta, getMyShop, getPublicShopBySlug, submitApplication } from '../controllers/shop.controller.js';
-import { requireAuth } from '../middleware/auth.js';
+import { getMeta, getMyShop, getPublicShopBySlug, submitApplication, updateShipping } from '../controllers/shop.controller.js';
+import { requireApprovedShop, requireAuth, requireRole } from '../middleware/auth.js';
 import { uploadFiles } from '../middleware/upload.js';
 import { validateBody } from '../middleware/validate.js';
 import { Shop } from '../models/index.js';
-import { applicationSchema } from '../validators/shop.schemas.js';
+import { applicationSchema, shippingSchema } from '../validators/shop.schemas.js';
 
 // A first application must include the ID photo; a resubmission may keep the old one.
 async function missingIdPhoto(req) {
@@ -39,6 +39,7 @@ export function shopRoutes({ applyRateLimit = 10 } = {}) {
     validateBody(applicationSchema, missingIdPhoto),
     submitApplication
   );
+  router.patch('/mine/shipping', requireRole('seller'), requireApprovedShop, validateBody(shippingSchema), updateShipping);
   router.get('/:slug', getPublicShopBySlug);
 
   return router;

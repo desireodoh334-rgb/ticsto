@@ -15,7 +15,7 @@ export function publicProduct(p) {
     priceUsdCents: p.priceUsdCents,
     stock: p.stock,
     category: p.category?.name ? { name: p.category.name, slug: p.category.slug } : undefined,
-    shop: p.shop?.name ? { name: p.shop.name, slug: p.shop.slug, country: p.shop.country } : undefined,
+    shop: p.shop?.name ? { name: p.shop.name, slug: p.shop.slug, country: p.shop.country, shippingFeeUsdCents: p.shop.shippingFeeUsdCents ?? null } : undefined,
     ratingAvg: p.ratingAvg,
     ratingCount: p.ratingCount,
   };
@@ -72,7 +72,7 @@ export async function getProduct(req, res) {
   if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'We couldn’t find that product.');
   const product = await Product.findOne({ _id: req.params.id, status: 'approved' })
     .populate('category', 'name slug')
-    .populate('shop', 'name slug country status');
+    .populate('shop', 'name slug country status shippingFeeUsdCents');
   if (!product || product.shop?.status !== 'approved') throw new HttpError(404, 'We couldn’t find that product.');
   res.json({ product: publicProduct(product) });
 }

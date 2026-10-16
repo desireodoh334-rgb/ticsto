@@ -217,3 +217,12 @@ h1.titleRow {
   gap: var(--space-3);
   margin-top: var(--space-4);
 }
+
+.shippingForm {
+  max-width: 420px;
+  margin-block: var(--space-4) var(--space-6);
+}
+
+.shippingForm > * + * {
+  margin-top: var(--space-3);
+}

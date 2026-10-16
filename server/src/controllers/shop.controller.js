@@ -20,6 +20,7 @@ export function publicShop(shop) {
     slug: shop.slug,
     description: shop.description ?? '',
     country: shop.country,
+    shippingFeeUsdCents: shop.shippingFeeUsdCents ?? null,
     ratingAvg: shop.ratingAvg,
     ratingCount: shop.ratingCount,
     createdAt: shop.createdAt,
@@ -192,4 +193,12 @@ export async function getPublicShopBySlug(req, res) {
   const shop = await Shop.findOne({ slug: String(req.params.slug).toLowerCase(), status: 'approved' });
   if (!shop) throw new HttpError(404, 'We couldn’t find that shop.');
   res.json({ shop: publicShop(shop) });
+}
+
+// Sellers set one flat shipping fee for their shop.
+export async function updateShipping(req, res) {
+  req.shop.shippingFeeUsdCents = req.body.shippingFee;
+  await req.shop.save();
+  const verification = await ShopVerification.findOne({ shop: req.shop.id });
+  res.json({ shop: ownerView(req.shop, verification) });
 }
