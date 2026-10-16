@@ -1,4 +1,5 @@
-// Side-nav links for each signed-in area. Paths are relative to the area root.
+// Side-nav links for each signed-in area. `roles` hides a link from other roles
+// (the routes in AppRoutes.jsx enforce the same rule).
 export const BUYER_LINKS = [
   { to: '/account', label: 'Overview', end: true },
   { to: '/account/orders', label: 'Orders' },
@@ -7,10 +8,10 @@ export const BUYER_LINKS = [
 
 export const SELLER_LINKS = [
   { to: '/seller', label: 'Dashboard', end: true },
-  { to: '/seller/shop', label: 'Shop' },
-  { to: '/seller/products', label: 'Products' },
-  { to: '/seller/orders', label: 'Orders' },
-  { to: '/seller/payouts', label: 'Payouts' },
+  { to: '/seller/shop', label: 'Shop', roles: ['seller'] },
+  { to: '/seller/products', label: 'Products', roles: ['seller'] },
+  { to: '/seller/orders', label: 'Orders', roles: ['seller'] },
+  { to: '/seller/payouts', label: 'Payouts', roles: ['seller'] },
 ];
 
 export const ADMIN_LINKS = [

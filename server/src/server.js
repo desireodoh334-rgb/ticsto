@@ -1,6 +1,8 @@
-import { env } from './config/env.js';
+import { assertAuthConfig, env } from './config/env.js';
 import { connectDB, disconnectDB } from './config/db.js';
 import { createApp } from './app.js';
+
+assertAuthConfig();
 
 const app = createApp();
 
