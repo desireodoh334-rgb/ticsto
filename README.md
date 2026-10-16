@@ -34,6 +34,18 @@ npm run dev
 
 Runs on http://localhost:5173.
 
+## Design
+
+White and red. All colors are defined once as CSS variables in `client/src/styles/tokens.css`; components only use `var(--color-…)`.
+
+- White background, near-black text (`#1A1A1A`), grey neutrals for borders and secondary text.
+- Red (`#D62828`) is the brand and primary action color: logo, buttons, links, active states.
+- Errors and warnings never rely on red alone. Use `components/Alert.jsx`, which shows an icon, a label and a message in a darker red (`--color-error`) or amber (`--color-warning`).
+- Text meets WCAG AA contrast (ratios are noted in `tokens.css`). No red text on a red background.
+- The brand name is always written TICSTO.
+
+Run `npm run check:colors` in `client/` to catch hard-coded colors outside `tokens.css`.
+
 ## Business rules (config)
 
 Set in `server/.env`, with defaults in `server/src/config/business.js`:
@@ -57,6 +69,7 @@ Key decisions:
 - [x] Mongoose models: User, Shop, Category, Product, Order, Payout, Dispute, Review, LedgerEntry, ListingReport
 - [x] Express app with MongoDB connection and `GET /api/health`
 - [x] Minimal Vite + React client
+- [x] Design tokens, global styles, layout (header, footer, container) and home page
 - [ ] Auth (register, login, roles)
 - [ ] Shops and seller approval
 - [ ] Products, categories, search

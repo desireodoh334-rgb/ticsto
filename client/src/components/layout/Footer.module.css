@@ -1,0 +1,29 @@
+.footer {
+  margin-top: auto;
+  background: var(--color-surface-muted);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-6);
+  padding-block: var(--space-8);
+}
+
+.inner p {
+  margin: 0;
+}
+
+.brand {
+  color: var(--color-brand);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.copy {
+  margin-left: auto !important;
+}
