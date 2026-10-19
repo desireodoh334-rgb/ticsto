@@ -160,7 +160,7 @@ function HowItWorks() {
 
 function Categories({ categories }) {
   return (
-    <section className={`${styles.section} ${styles.sectionMuted}`} aria-labelledby="categories-title">
+    <section className={`${styles.section} ${styles.sectionTint}`} aria-labelledby="categories-title">
       <Container>
         <header className={styles.sectionHead} data-reveal>
           <p className={styles.eyebrow}>Categories</p>
@@ -173,13 +173,21 @@ function Categories({ categories }) {
             <li key={c.slug} data-reveal style={{ '--reveal-delay': `${(i % 5) * 60}ms` }}>
               <Link to={`/products?category=${c.slug}`} className={styles.categoryTile}>
                 <span className={styles.categoryIcon}>
-                  <Icon name={c.slug} size={28} />
+                  <Icon name={c.slug} size={48} strokeWidth={1.5} />
                 </span>
                 <span className={styles.categoryName}>{c.name}</span>
+                <span className={styles.categoryArrow} aria-hidden="true">
+                  <Icon name="arrowRight" size={20} strokeWidth={2.25} />
+                </span>
               </Link>
             </li>
           ))}
         </ul>
+        <p className={styles.viewAll}>
+          <Link to="/products" className="btn btn-secondary">
+            View all products
+          </Link>
+        </p>
       </Container>
     </section>
   );
