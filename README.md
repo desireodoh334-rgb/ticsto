@@ -69,12 +69,15 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 - **Hero readability**: a dark overlay (`--color-overlay-strong`) sits behind the hero text. It keeps white text at 11.5:1 even over a pure white photo.
 - **Motion**: sections fade in on scroll (`hooks/useReveal.js`). With `prefers-reduced-motion`, or without JavaScript, everything is simply visible.
 - **Header**: a search bar (goes to `/products?q=…`) on every page. At the top of the home page the header sits over the photo with a dark see-through background and blur (`--color-header-on-photo`), white links (10:1 even over a white photo) and the logo as a red badge. Once you scroll, it turns solid white. It stays at the top from 600px wide; on phones it scrolls away.
-- **Categories**: a bento grid (`features/home/CategoryBento.jsx`).
-  - Layout (compact): standard tiles are 140px tall on phones and 160px elsewhere. Fashion, Electronics and Food are large: two columns wide, 180px / 220px tall. Desktop has 6 columns (the three large tiles share the first row), tablets 4 (Food full width at the end), phones 2 (each large tile full width, with four standard tiles between them). Rows never mix heights, so there are no gaps.
-  - Surfaces: tiles alternate brand red, near-black and white-with-border. Red tiles carry a faint generic dot-and-diagonal pattern.
-  - Icons: Phosphor (MIT, `@phosphor-icons/react`), duotone, 64–80px. The grid and its icons load as a separate chunk, since they're below the fold.
+- **Categories**: a uniform grid (`features/home/CategoryGrid.jsx`).
+  - Size: 15 tiles, all the same size: 130px tall on phones, 150px elsewhere.
+  - Columns: 2 on phones, 3 on tablets, 4 on laptops (1200–1366px), 5 on wider screens.
+  - Order: the agreed category order, with Other last.
+  - Last row: where the last row would be one short (4 and 2 columns), a "View all products" tile fills it; otherwise a "View all products" button sits below.
+  - Surfaces: red, near-black and white-with-border, in diagonal bands by row and column, so neighbouring tiles never match at any width. Red tiles carry a faint geometric pattern.
+  - Icons: Phosphor duotone (MIT, `@phosphor-icons/react`), loaded as a separate chunk.
   - Hover and focus: the tile lifts, the icon scales and an arrow slides in. None of that happens with reduced motion; on touch screens the arrow is always shown.
-  - Photos: if `client/public/images/categories/<slug>.jpg` exists, the tile shows it with a dark gradient and a white label. A build plugin (`plugins/categoryPhotos.js`) lists the photos, so missing ones are never requested. See the README in that folder for the filenames; each must be under 150 KB.
+  - Photos: if `client/public/images/categories/<slug>.jpg` exists, it fills the tile with a dark gradient and white label (`plugins/categoryPhotos.js` lists them, so missing ones are never requested). Under 150 KB, about 600 × 450; filenames are in that folder's README.
 - **Footer pages**: `/about`, `/contact`, `/faq`, `/returns`, `/terms`, `/privacy`. Their text is Markdown in `client/src/content/pages/*.md`, rendered safely by `components/Markdown.jsx` (headings, paragraphs, lists, bold, links; no raw HTML). An empty file shows "We're preparing this page."
 - **Claims**: the trust and how-it-works copy only states what the platform's rules do (ID-checked shops, reviewed listings, one checkout through Flutterwave, payment held until shipping). There are no statistics or testimonials.
 

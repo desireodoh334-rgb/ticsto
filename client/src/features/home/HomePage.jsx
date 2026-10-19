@@ -8,7 +8,7 @@ import styles from './HomePage.module.css';
 
 // The category grid (and its icon set) is a separate chunk: it's below the
 // fold, so it shouldn't weigh on the first screen.
-const CategoryBento = lazy(() => import('./CategoryBento.jsx'));
+const CategoryGrid = lazy(() => import('./CategoryGrid.jsx'));
 
 // Photos live in client/public/images (see the README there). Width and height
 // are the files' real sizes, so the layout doesn't jump while they load.
@@ -172,14 +172,9 @@ function Categories({ categories }) {
             Shop by category
           </h2>
         </header>
-        <Suspense fallback={<div className={styles.bentoPlaceholder} />}>
-          <CategoryBento categories={categories} />
+        <Suspense fallback={<div className={styles.gridPlaceholder} />}>
+          <CategoryGrid categories={categories} />
         </Suspense>
-        <p className={styles.viewAll}>
-          <Link to="/products" className="btn btn-secondary">
-            View all products
-          </Link>
-        </p>
       </Container>
     </section>
   );
