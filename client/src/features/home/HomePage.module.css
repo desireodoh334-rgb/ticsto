@@ -276,20 +276,35 @@
   background: var(--color-surface-tint);
 }
 
-.bentoPlaceholder {
-  min-height: 1200px;
+/* Shop by category: tighter than the other sections. */
+.sectionCompact {
+  padding-block: var(--space-12);
 }
 
-@media (min-width: 960px) {
+.sectionCompact .sectionHead {
+  margin-bottom: var(--space-6);
+}
+
+.bentoPlaceholder {
+  min-height: 1450px; /* phones: about the height of the grid, so nothing jumps */
+}
+
+@media (min-width: 600px) {
   .bentoPlaceholder {
-    min-height: 1150px;
+    min-height: 1000px;
+  }
+}
+
+@media (min-width: 1100px) {
+  .bentoPlaceholder {
+    min-height: 580px;
   }
 }
 
 .viewAll {
   display: flex;
   justify-content: center;
-  margin: var(--space-8) 0 0;
+  margin: var(--space-6) 0 0;
 }
 
 /* ---------- Seller CTA ---------- */
@@ -407,5 +422,16 @@
   .ctaBody {
     align-self: center;
     padding: var(--space-16) var(--space-12);
+  }
+}
+
+/* After the general section padding above, so the category section stays tighter. */
+@media (min-width: 860px) {
+  .sectionCompact {
+    padding-block: var(--space-16);
+  }
+
+  .sectionCompact .sectionHead {
+    margin-bottom: var(--space-8);
   }
 }

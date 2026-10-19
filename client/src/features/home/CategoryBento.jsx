@@ -41,65 +41,79 @@ const ICONS = {
   other: SquaresFour,
 };
 
-// Order and surface for each tile. With the grid's dense packing this order
-// places the three large tiles apart (top-left, middle-right, bottom-left on
-// desktop) and keeps tiles of the same colour from touching.
-//   large: double size (2×2 on tablet/desktop, full width on phones)
-//   tone:  red (brand, white text) · dark (near-black, white text) · light (white, border)
-const LAYOUT = [
-  ['fashion', 'red', true],
+// Large tiles (2 columns wide, one row tall) and standard tiles, in order,
+// with the surface each one uses: red (brand, white text) · dark (near-black,
+// white text) · light (white, border). The standard tones repeat in a pattern
+// that keeps same-coloured tiles from touching in the desktop rows.
+const LARGE = [
+  ['fashion', 'red'],
+  ['electronics', 'dark'],
+  ['food', 'red'],
+];
+const STANDARD = [
   ['phones-accessories', 'dark'],
   ['beauty', 'light'],
-  ['home-kitchen', 'light'],
-  ['furniture', 'dark'],
-  ['shoes-bags', 'light'],
-  ['health-personal-care', 'dark'],
-  ['electronics', 'red', true],
-  ['baby-kids', 'red'],
-  ['sports', 'light'],
-  ['food', 'dark', true],
+  ['home-kitchen', 'red'],
+  ['furniture', 'light'],
+  ['shoes-bags', 'dark'],
+  ['health-personal-care', 'light'],
+  ['baby-kids', 'light'],
+  ['sports', 'red'],
   ['automotive', 'light'],
   ['books', 'dark'],
-  ['agricultural-products', 'red'],
-  ['other', 'light'],
+  ['agricultural-products', 'light'],
+  ['other', 'red'],
 ];
-const PLACE = new Map(LAYOUT.map(([slug, tone, large], i) => [slug, { tone, large: !!large, order: i }]));
+
+// Rows never mix tile heights, so the grid has no gaps:
+//   desktop (6 cols): the 3 large tiles share the first row, then 2 rows of 6
+//   tablet  (4 cols): Fashion + Electronics, 3 rows of 4, then Food full width
+//   phones  (2 cols): each large tile full width, with 4 standard tiles between
+// `phoneOrder` places a large tile before every group of four on phones.
+const PLACE = new Map([
+  ...LARGE.map(([slug, tone], i) => [slug, { tone, large: true, order: i, phoneOrder: i * 5, last: i === LARGE.length - 1 }]),
+  ...STANDARD.map(([slug, tone], i) => [slug, { tone, large: false, order: LARGE.length + i, phoneOrder: Math.floor(i / 4) * 5 + (i % 4) + 1 }]),
+]);
 const hasPhoto = new Set(CATEGORY_PHOTOS);
 
-// Known categories in the bento order; any new ones go before "Other".
+// Known categories in this order; any new ones go before "Other".
 function arrange(categories) {
-  const rank = (c) => PLACE.get(c.slug)?.order ?? LAYOUT.length - 1.5;
+  const rank = (c) => PLACE.get(c.slug)?.order ?? PLACE.size - 1.5;
   return [...categories].sort((a, b) => rank(a) - rank(b));
 }
 
 function Tile({ category, index }) {
-  const place = PLACE.get(category.slug) ?? { tone: 'light', large: false };
+  const place = PLACE.get(category.slug) ?? { tone: 'light', large: false, phoneOrder: 99 };
   const photo = hasPhoto.has(category.slug);
   const Icon = ICONS[category.slug] ?? SquaresFour;
   const classes = [styles.tile, styles[place.tone], place.large && styles.large, photo && styles.photo].filter(Boolean).join(' ');
 
   return (
-    <li className={`${styles.cell} ${place.large ? styles.cellLarge : ''}`} data-reveal style={{ '--reveal-delay': `${(index % 4) * 70}ms` }}>
+    <li
+      className={[styles.cell, place.large && styles.cellLarge, place.last && styles.cellLastLarge].filter(Boolean).join(' ')}
+      data-reveal
+      style={{ '--reveal-delay': `${(index % 6) * 60}ms`, '--phone-order': place.phoneOrder }}
+    >
       <Link to={`/products?category=${category.slug}`} className={classes}>
         {photo ? (
           <img
             className={styles.photoImg}
             src={`/images/categories/${category.slug}.jpg`}
             alt={`${category.name} on TICSTO`}
-            width={place.large ? 1200 : 800}
-            height={place.large ? 900 : 600}
+            width={place.large ? 1200 : 600}
+            height={place.large ? 700 : 500}
             loading="lazy"
             decoding="async"
           />
         ) : (
           <>
             <span className={styles.icon}>
-              <Icon weight="duotone" size={place.large ? 80 : 64} aria-hidden="true" focusable="false" />
+              <Icon weight="duotone" aria-hidden="true" focusable="false" />
             </span>
-            {/* Large tiles: the same icon, oversized and faint, in the top-right corner. */}
+            {/* Large tiles: the same icon, faint, tucked into the top-right corner. */}
             {place.large && (
               <span className={styles.watermark} aria-hidden="true">
-                <Icon weight="duotone" size={240} />
+                <Icon weight="duotone" />
               </span>
             )}
           </>
@@ -107,7 +121,7 @@ function Tile({ category, index }) {
         <span className={styles.footer}>
           <span className={styles.label}>{category.name}</span>
           <span className={styles.arrow} aria-hidden="true">
-            <ArrowRight weight="bold" size={18} />
+            <ArrowRight weight="bold" />
           </span>
         </span>
       </Link>

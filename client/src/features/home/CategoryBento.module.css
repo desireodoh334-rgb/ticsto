@@ -1,10 +1,12 @@
-/* Bento grid: phones 2 columns (large tiles full width), tablets 3, desktop 4.
-   Dense packing fills the gaps the large tiles leave. */
+/* Compact bento. Standard tiles 140px (phones) / 160px; large tiles 180px /
+   220px and two columns wide. Rows never mix the two heights (see
+   CategoryBento.jsx), so there are no gaps.
+   Phones 2 columns · tablets 4 · desktop 6. */
 .bento {
+  --tile-h: 140px;
+  --tile-h-large: 180px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(168px, auto);
-  grid-auto-flow: dense;
   gap: var(--space-3);
   margin: 0;
   padding: 0;
@@ -13,11 +15,13 @@
 
 .cell {
   display: flex;
+  height: var(--tile-h);
+  order: var(--phone-order);
 }
 
 .cellLarge {
   grid-column: span 2;
-  min-height: 210px;
+  height: var(--tile-h-large);
 }
 
 /* ---------- Tile ---------- */
@@ -28,10 +32,11 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  justify-content: space-between;
-  gap: var(--space-4);
+  /* Icon, label and arrow sit together at the bottom of the tile. */
+  justify-content: flex-end;
+  gap: var(--space-2);
   overflow: hidden;
-  padding: var(--space-5);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid transparent;
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-sm);
@@ -96,7 +101,8 @@
 /* ---------- Icon ---------- */
 .icon {
   display: inline-flex;
-  transform-origin: left top;
+  font-size: 36px; /* icon size (Phosphor icons are 1em) */
+  transform-origin: left bottom;
   transition: transform 260ms var(--ease-out);
 }
 
@@ -104,25 +110,24 @@
   display: block;
 }
 
+.large .icon {
+  font-size: 48px;
+}
+
 .light .icon {
   color: var(--color-brand-active);
 }
 
-/* Kept in the top-right corner, well away from the label at the bottom-left,
-   so it never lowers the label's contrast. */
+/* Small and faint, tucked into the top-right corner, away from the label. */
 .watermark {
   position: absolute;
-  top: calc(var(--space-12) * -1);
-  right: calc(var(--space-12) * -1);
+  top: calc(var(--space-4) * -1);
+  right: calc(var(--space-4) * -1);
   z-index: -1;
-  width: 180px;
-  opacity: 0.12;
+  font-size: 104px;
+  line-height: 0;
+  opacity: 0.1;
   pointer-events: none;
-}
-
-.watermark svg {
-  width: 100%;
-  height: auto;
 }
 
 .light .watermark {
@@ -134,11 +139,11 @@
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .label {
-  font-size: var(--font-size-base);
+  font-size: var(--font-size-sm);
   font-weight: 800;
   line-height: 1.25;
 }
@@ -152,8 +157,9 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 26px;
+  height: 26px;
+  font-size: 15px;
   border-radius: 50%;
   opacity: 0;
   transform: translateX(-8px);
@@ -267,38 +273,62 @@
 /* ---------- Wider screens ---------- */
 @media (min-width: 600px) {
   .bento {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-auto-rows: minmax(176px, auto);
+    --tile-h: 160px;
+    --tile-h-large: 220px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--space-4);
   }
 
-  .cellLarge {
-    grid-row: span 2;
+  /* Natural order: Fashion + Electronics first; Food moves to the end, full width. */
+  .cell {
+    order: 0;
+  }
+
+  .cellLastLarge {
+    order: 1;
+    grid-column: span 4;
+  }
+
+  .tile {
+    padding: var(--space-4) var(--space-5);
+  }
+
+  .icon {
+    font-size: 44px;
+  }
+
+  .large .icon {
+    font-size: 56px;
+  }
+
+  .label {
+    font-size: var(--font-size-base);
   }
 
   .large .label {
     font-size: var(--font-size-2xl);
   }
 
-  .cellLarge {
-    min-height: 0;
+  .arrow {
+    width: 30px;
+    height: 30px;
+    font-size: 17px;
   }
 
   .watermark {
-    top: calc(var(--space-8) * -1);
-    right: calc(var(--space-8) * -1);
-    width: 260px;
+    font-size: 132px;
   }
 }
 
-@media (min-width: 960px) {
+/* Desktop: the three large tiles share the first row, then two rows of six. */
+@media (min-width: 1100px) {
   .bento {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-auto-rows: minmax(184px, auto);
-    gap: var(--space-5);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--space-4);
   }
 
-  .tile {
-    padding: var(--space-6);
+  .cellLastLarge {
+    order: 0;
+    grid-column: span 2;
   }
 }

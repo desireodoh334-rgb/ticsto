@@ -70,7 +70,7 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 - **Motion**: sections fade in on scroll (`hooks/useReveal.js`). With `prefers-reduced-motion`, or without JavaScript, everything is simply visible.
 - **Header**: a search bar (goes to `/products?q=…`) on every page. At the top of the home page the header sits over the photo with a dark see-through background and blur (`--color-header-on-photo`), white links (10:1 even over a white photo) and the logo as a red badge. Once you scroll, it turns solid white. It stays at the top from 600px wide; on phones it scrolls away.
 - **Categories**: a bento grid (`features/home/CategoryBento.jsx`).
-  - Layout: Fashion, Electronics and Food are double-size; the rest are standard. 2 columns on phones (large tiles full width), 3 on tablets, 4 on desktop.
+  - Layout (compact): standard tiles are 140px tall on phones and 160px elsewhere. Fashion, Electronics and Food are large: two columns wide, 180px / 220px tall. Desktop has 6 columns (the three large tiles share the first row), tablets 4 (Food full width at the end), phones 2 (each large tile full width, with four standard tiles between them). Rows never mix heights, so there are no gaps.
   - Surfaces: tiles alternate brand red, near-black and white-with-border. Red tiles carry a faint generic dot-and-diagonal pattern.
   - Icons: Phosphor (MIT, `@phosphor-icons/react`), duotone, 64–80px. The grid and its icons load as a separate chunk, since they're below the fold.
   - Hover and focus: the tile lifts, the icon scales and an arrow slides in. None of that happens with reduced motion; on touch screens the arrow is always shown.
