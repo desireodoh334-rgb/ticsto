@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import Header from './Header.jsx';
 import Footer from './Footer.jsx';
@@ -11,14 +11,30 @@ function ScrollToTop() {
   return null;
 }
 
+// Publishes the header's height as --header-h, so the home hero can slide
+// under the sticky header and anchors aren't hidden behind it.
+function useHeaderHeight(ref) {
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const set = () => document.documentElement.style.setProperty('--header-h', `${el.offsetHeight}px`);
+    set();
+    const observer = new ResizeObserver(set);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+}
+
 export default function Layout() {
+  const headerRef = useRef(null);
+  useHeaderHeight(headerRef);
   return (
     <>
       <ScrollToTop />
       <a href="#main" className="skip-link">
         Skip to content
       </a>
-      <Header />
+      <Header headerRef={headerRef} />
       <main id="main">
         <Outlet />
       </main>

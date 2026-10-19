@@ -17,6 +17,7 @@
   --color-bg: #ffffff;
   --color-surface: #ffffff;
   --color-surface-muted: #f6f6f6;
+  --color-surface-tint: #fff5f4;   /* very light red tint for feature sections */
 
   /* Text */
   --color-text: #1a1a1a;           /* on white 17.4:1 */
@@ -24,6 +25,7 @@
 
   /* Neutrals */
   --color-border: #e0e0e0;         /* dividers and card edges (decorative) */
+  --color-border-card: #d6cfce;    /* card edges on white or tinted sections (decorative) */
   --color-border-strong: #8a8a8a;  /* form controls, 3.4:1 against white (WCAG 1.4.11) */
 
   /*
@@ -48,6 +50,9 @@
   --color-surface-dark: #1a1a1a;
   --color-overlay-strong: rgb(18 12 12 / 0.82);
   --color-overlay-soft: rgb(18 12 12 / 0.45);
+  /* Header while it sits over the home photo (with a blur behind it). Over a
+     pure white photo it still gives white nav text 10:1. */
+  --color-header-on-photo: rgb(18 12 12 / 0.78);
 
   --color-focus-ring: #1a1a1a;
   --color-focus-ring-on-dark: #ffffff;     /* dark ring: 17.4:1 on white, 3.5:1 against red buttons */

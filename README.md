@@ -68,6 +68,9 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 - **Photos**: `client/public/images/` holds `hero.jpg`, `buyers.jpg`, `sellers.jpg` and `community.jpg`. The current ones are placeholders. The README in that folder says what each photo should show and its size. Replace a file with the same name to swap a photo. `npm run check:images` fails if any image is 300 KB or more.
 - **Hero readability**: a dark overlay (`--color-overlay-strong`) sits behind the hero text. It keeps white text at 11.5:1 even over a pure white photo.
 - **Motion**: sections fade in on scroll (`hooks/useReveal.js`). With `prefers-reduced-motion`, or without JavaScript, everything is simply visible.
+- **Header**: a search bar (goes to `/products?q=…`) on every page. At the top of the home page the header sits over the photo with a dark see-through background and blur (`--color-header-on-photo`), white links (10:1 even over a white photo) and the logo as a red badge. Once you scroll, it turns solid white. It stays at the top from 600px wide; on phones it scrolls away.
+- **Categories**: white cards on a light tinted section (`--color-surface-tint`), 48px icons, lift + red border + arrow on hover and keyboard focus (no lift with reduced motion), 2/3/5 columns, and "View all products".
+- **Footer pages**: `/about`, `/contact`, `/faq`, `/returns`, `/terms`, `/privacy`. Their text is Markdown in `client/src/content/pages/*.md`, rendered safely by `components/Markdown.jsx` (headings, paragraphs, lists, bold, links; no raw HTML). An empty file shows "We're preparing this page."
 - **Claims**: the trust and how-it-works copy only states what the platform's rules do (ID-checked shops, reviewed listings, one checkout through Flutterwave, payment held until shipping). There are no statistics or testimonials.
 
 ## Auth

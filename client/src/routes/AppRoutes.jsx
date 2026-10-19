@@ -24,6 +24,8 @@ import CheckoutPage from '../features/cart/CheckoutPage.jsx';
 import CheckoutStatusPage from '../features/cart/CheckoutStatusPage.jsx';
 import OrdersPage from '../features/buyer/OrdersPage.jsx';
 import AdminOrdersPage from '../features/admin/AdminOrdersPage.jsx';
+import InfoPage from '../features/info/InfoPage.jsx';
+import { INFO_PAGES } from '../features/info/pages.js';
 import RequireAuth from './RequireAuth.jsx';
 import { ADMIN_LINKS, BUYER_LINKS, SELLER_LINKS } from './areas.js';
 
@@ -41,6 +43,9 @@ export default function AppRoutes() {
         <Route path="products/:id/:slug?" element={<ProductPage />} />
         <Route path="shops/:slug" element={<ShopPage />} />
         <Route path="cart" element={<CartPage />} />
+        {INFO_PAGES.map((p) => (
+          <Route key={p.path} path={p.path} element={<InfoPage title={p.title} source={p.source} />} />
+        ))}
         <Route element={<RequireAuth />}>
           <Route path="checkout" element={<CheckoutPage />} />
           <Route path="checkout/:checkoutId" element={<CheckoutStatusPage />} />

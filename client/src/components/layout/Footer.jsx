@@ -1,6 +1,12 @@
 import { Link } from 'react-router';
+import { INFO_PAGES } from '../../features/info/pages.js';
 import Container from './Container.jsx';
 import styles from './Footer.module.css';
+
+const page = (path) => {
+  const p = INFO_PAGES.find((x) => x.path === path);
+  return { to: `/${p.path}`, label: p.label };
+};
 
 const COLUMNS = [
   {
@@ -25,6 +31,14 @@ const COLUMNS = [
       { to: '/register', label: 'Create an account' },
       { to: '/account/profile', label: 'Profile' },
     ],
+  },
+  {
+    title: 'TICSTO',
+    links: [page('about'), page('contact'), page('faq')],
+  },
+  {
+    title: 'Policies',
+    links: [page('returns'), page('terms'), page('privacy')],
   },
 ];
 

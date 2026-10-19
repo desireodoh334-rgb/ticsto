@@ -1,34 +1,77 @@
 .header {
-  background: var(--color-surface);
+  /* Phones: the header (with search) is tall, so it scrolls away with the
+     page; from 600px up it stays at the top. */
+  position: relative;
+  top: 0;
+  z-index: 50;
   border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
 }
 
+/* Over the home photo: dark see-through background with a blur behind it,
+   white text. Contrast is checked against a pure white photo (10:1). */
+.overPhoto {
+  border-bottom-color: transparent;
+  background: var(--color-header-on-photo);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.overPhoto :focus-visible {
+  outline-color: var(--color-focus-ring-on-dark);
+}
+
+/* Phones: logo, then search, then the links. */
 .inner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
-  min-height: var(--header-height);
-  padding-block: var(--space-2);
+  display: grid;
+  grid-template-areas:
+    'logo'
+    'search'
+    'nav';
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+}
+
+.logo {
+  grid-area: logo;
+}
+
+.search {
+  grid-area: search;
+}
+
+.navWrap {
+  grid-area: nav;
 }
 
 .nav {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-6);
+  gap: 0 var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
+  font-size: var(--font-size-sm);
 }
 
 .link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
   color: var(--color-text);
+  font: inherit;
   font-weight: 500;
   text-decoration: none;
-  padding-block: var(--space-2);
-  border-bottom: 2px solid transparent;
+  cursor: pointer;
 }
 
 .link:hover {
@@ -43,25 +86,42 @@
   font-weight: 700;
 }
 
-@media (max-width: 480px) {
+.overPhoto .link,
+.overPhoto .link:hover,
+.overPhoto .link[aria-current='page'] {
+  color: var(--color-on-dark);
+}
+
+.overPhoto .link:hover {
+  border-bottom-color: var(--color-on-dark);
+}
+
+@media (min-width: 600px) {
+  .header {
+    position: sticky;
+  }
+
+  .inner {
+    grid-template-areas:
+      'logo nav'
+      'search search';
+    grid-template-columns: auto 1fr;
+    align-items: center;
+  }
+
   .nav {
-    gap: var(--space-4);
-    font-size: var(--font-size-sm);
+    justify-content: flex-end;
+    gap: 0 var(--space-6);
+    font-size: var(--font-size-base);
   }
 }
 
-.signOut {
-  padding: var(--space-2) 0;
-  border: 0;
-  background: none;
-  color: var(--color-text);
-  font: inherit;
-  font-weight: 500;
-  cursor: pointer;
-  border-bottom: 2px solid transparent;
-}
-
-.signOut:hover {
-  color: var(--color-brand);
-  border-bottom-color: var(--color-brand);
+@media (min-width: 1024px) {
+  .inner {
+    grid-template-areas: 'logo search nav';
+    grid-template-columns: auto minmax(220px, 420px) 1fr;
+    gap: var(--space-8);
+    min-height: var(--header-height);
+    padding-block: var(--space-2);
+  }
 }

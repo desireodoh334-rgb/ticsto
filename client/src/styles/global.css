@@ -8,6 +8,8 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* Keep in-page links clear of the sticky header. */
+  scroll-padding-top: calc(var(--header-h, 0px) + var(--space-4));
 }
 
 body {
