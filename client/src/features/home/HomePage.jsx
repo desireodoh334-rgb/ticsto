@@ -164,7 +164,7 @@ function HowItWorks() {
 
 function Categories({ categories }) {
   return (
-    <section className={`${styles.section} ${styles.sectionTint}`} aria-labelledby="categories-title">
+    <section className={`${styles.section} ${styles.sectionTint} ${styles.sectionCompact}`} aria-labelledby="categories-title">
       <Container>
         <header className={styles.sectionHead} data-reveal>
           <p className={styles.eyebrow}>Categories</p>
