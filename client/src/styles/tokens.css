@@ -53,6 +53,10 @@
   /* Header while it sits over the home photo (with a blur behind it). Over a
      pure white photo it still gives white nav text 10:1. */
   --color-header-on-photo: rgb(18 12 12 / 0.78);
+  /* Category tiles: photo scrim (clear at the top, dark behind the label) and
+     the faint geometric pattern on red tiles. */
+  --color-scrim-clear: rgb(18 12 12 / 0);
+  --color-pattern-on-brand: rgb(255 255 255 / 0.1);
 
   --color-focus-ring: #1a1a1a;
   --color-focus-ring-on-dark: #ffffff;     /* dark ring: 17.4:1 on white, 3.5:1 against red buttons */
