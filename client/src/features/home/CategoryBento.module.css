@@ -1,0 +1,304 @@
+/* Bento grid: phones 2 columns (large tiles full width), tablets 3, desktop 4.
+   Dense packing fills the gaps the large tiles leave. */
+.bento {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(168px, auto);
+  grid-auto-flow: dense;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cell {
+  display: flex;
+}
+
+.cellLarge {
+  grid-column: span 2;
+  min-height: 210px;
+}
+
+/* ---------- Tile ---------- */
+/* The whole tile is one link, far bigger than the 44px minimum tap target. */
+.tile {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-4);
+  overflow: hidden;
+  padding: var(--space-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+  text-decoration: none;
+  transition:
+    transform 260ms var(--ease-out),
+    box-shadow 260ms var(--ease-out);
+}
+
+.tile:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: 3px;
+}
+
+/* Surfaces */
+.red {
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
+.dark {
+  background: var(--color-surface-dark);
+  color: var(--color-on-dark);
+}
+
+.light {
+  border-color: var(--color-border-card);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.red:hover,
+.dark:hover,
+.red:focus-visible,
+.dark:focus-visible {
+  color: var(--color-on-dark);
+}
+
+.light:hover,
+.light:focus-visible {
+  border-color: var(--color-brand);
+  color: var(--color-text);
+}
+
+/* Faint generic geometry (dot grid over fine diagonals) on red tiles only,
+   faded out towards the label so it never sits behind text. */
+.red::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    radial-gradient(circle, var(--color-pattern-on-brand) 1.5px, transparent 2px),
+    repeating-linear-gradient(135deg, var(--color-pattern-on-brand) 0 1px, transparent 1px 14px);
+  background-size:
+    18px 18px,
+    auto;
+  mask-image: linear-gradient(200deg, var(--color-surface) 0%, transparent 60%);
+  -webkit-mask-image: linear-gradient(200deg, var(--color-surface) 0%, transparent 60%);
+}
+
+/* ---------- Icon ---------- */
+.icon {
+  display: inline-flex;
+  transform-origin: left top;
+  transition: transform 260ms var(--ease-out);
+}
+
+.icon svg {
+  display: block;
+}
+
+.light .icon {
+  color: var(--color-brand-active);
+}
+
+/* Kept in the top-right corner, well away from the label at the bottom-left,
+   so it never lowers the label's contrast. */
+.watermark {
+  position: absolute;
+  top: calc(var(--space-12) * -1);
+  right: calc(var(--space-12) * -1);
+  z-index: -1;
+  width: 180px;
+  opacity: 0.12;
+  pointer-events: none;
+}
+
+.watermark svg {
+  width: 100%;
+  height: auto;
+}
+
+.light .watermark {
+  color: var(--color-brand);
+}
+
+/* ---------- Label and arrow ---------- */
+.footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.label {
+  font-size: var(--font-size-base);
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.large .label {
+  font-size: var(--font-size-xl);
+  letter-spacing: var(--letter-spacing-tight);
+}
+
+.arrow {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  opacity: 0;
+  transform: translateX(-8px);
+  transition:
+    opacity 220ms var(--ease-out),
+    transform 260ms var(--ease-out);
+}
+
+.red .arrow {
+  background: var(--color-on-brand);
+  color: var(--color-brand-active);
+}
+
+.dark .arrow,
+.photo .arrow {
+  background: var(--color-on-dark);
+  color: var(--color-text);
+}
+
+.light .arrow {
+  background: var(--color-brand);
+  color: var(--color-on-brand);
+}
+
+/* ---------- Photo tiles ---------- */
+.photo {
+  justify-content: flex-end;
+  border-color: transparent;
+  background: var(--color-surface-dark);
+  color: var(--color-on-dark);
+}
+
+.photo::before {
+  display: none;
+}
+
+.photoImg {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 400ms var(--ease-out);
+}
+
+/* Dark gradient behind the label: white text stays readable on any photo. */
+.photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, var(--color-scrim-clear) 30%, var(--color-overlay-strong) 78%);
+}
+
+.photo .label,
+.photo:hover .label {
+  color: var(--color-on-dark);
+}
+
+/* ---------- Hover and keyboard focus ---------- */
+.tile:hover,
+.tile:focus-visible {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-md);
+}
+
+.tile:hover .icon,
+.tile:focus-visible .icon {
+  transform: scale(1.08);
+}
+
+.tile:hover .photoImg,
+.tile:focus-visible .photoImg {
+  transform: scale(1.04);
+}
+
+.tile:hover .arrow,
+.tile:focus-visible .arrow {
+  opacity: 1;
+  transform: none;
+}
+
+/* Touch screens have no hover: show the arrow all the time. */
+@media (hover: none) {
+  .arrow {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* No lift, scaling or sliding for people who turn motion off. The arrow still
+   appears (a fade, not movement) and the border/shadow still change. */
+@media (prefers-reduced-motion: reduce) {
+  .tile,
+  .tile:hover,
+  .tile:focus-visible,
+  .tile .icon,
+  .tile:hover .icon,
+  .tile:focus-visible .icon,
+  .tile .photoImg,
+  .tile:hover .photoImg,
+  .tile:focus-visible .photoImg,
+  .arrow,
+  .tile:hover .arrow,
+  .tile:focus-visible .arrow {
+    transform: none;
+  }
+}
+
+/* ---------- Wider screens ---------- */
+@media (min-width: 600px) {
+  .bento {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: minmax(176px, auto);
+    gap: var(--space-4);
+  }
+
+  .cellLarge {
+    grid-row: span 2;
+  }
+
+  .large .label {
+    font-size: var(--font-size-2xl);
+  }
+
+  .cellLarge {
+    min-height: 0;
+  }
+
+  .watermark {
+    top: calc(var(--space-8) * -1);
+    right: calc(var(--space-8) * -1);
+    width: 260px;
+  }
+}
+
+@media (min-width: 960px) {
+  .bento {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: minmax(184px, auto);
+    gap: var(--space-5);
+  }
+
+  .tile {
+    padding: var(--space-6);
+  }
+}

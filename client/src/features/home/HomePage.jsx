@@ -1,10 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import Icon from '../../components/Icon.jsx';
 import Container from '../../components/layout/Container.jsx';
 import { api } from '../../api/client.js';
 import { useReveal } from '../../hooks/useReveal.js';
 import styles from './HomePage.module.css';
+
+// The category grid (and its icon set) is a separate chunk: it's below the
+// fold, so it shouldn't weigh on the first screen.
+const CategoryBento = lazy(() => import('./CategoryBento.jsx'));
 
 // Photos live in client/public/images (see the README there). Width and height
 // are the files' real sizes, so the layout doesn't jump while they load.
@@ -168,21 +172,9 @@ function Categories({ categories }) {
             Shop by category
           </h2>
         </header>
-        <ul className={styles.categoryGrid}>
-          {categories.map((c, i) => (
-            <li key={c.slug} data-reveal style={{ '--reveal-delay': `${(i % 5) * 60}ms` }}>
-              <Link to={`/products?category=${c.slug}`} className={styles.categoryTile}>
-                <span className={styles.categoryIcon}>
-                  <Icon name={c.slug} size={48} strokeWidth={1.5} />
-                </span>
-                <span className={styles.categoryName}>{c.name}</span>
-                <span className={styles.categoryArrow} aria-hidden="true">
-                  <Icon name="arrowRight" size={20} strokeWidth={2.25} />
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <Suspense fallback={<div className={styles.bentoPlaceholder} />}>
+          <CategoryBento categories={categories} />
+        </Suspense>
         <p className={styles.viewAll}>
           <Link to="/products" className="btn btn-secondary">
             View all products

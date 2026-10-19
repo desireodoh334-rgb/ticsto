@@ -36,6 +36,7 @@ Status: ⏳ waiting on you · ✅ done · 💤 not needed yet
 
 | # | Item | Where | Status |
 |---|---|---|---|
+| A.2 | Category tile photos (optional, any or all). Exact filenames are in `client/public/images/categories/README.md`, e.g. `fashion.jpg`, `food.jpg`. JPEG under 150 KB; about 1200×900 for Fashion, Electronics and Food, 800×600 for the rest. Tiles without a photo show an icon. | `client/public/images/categories/` | 💤 optional |
 | A.1 | TICSTO logo (SVG preferred). Until then the header shows a red "TICSTO" wordmark. | send the file, it goes in `client/public/` | 💤 optional |
 
 ## Working agreement
