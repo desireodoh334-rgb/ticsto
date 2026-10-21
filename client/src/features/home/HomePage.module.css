@@ -175,6 +175,10 @@
   letter-spacing: var(--letter-spacing-tight);
 }
 
+.phrase {
+  display: inline-block;
+}
+
 /* ---------- How it works ---------- */
 .stepGroup {
   display: grid;
