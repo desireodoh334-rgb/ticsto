@@ -152,7 +152,9 @@ function HowItWorks() {
         <header className={styles.sectionHead} data-reveal>
           <p className={styles.eyebrow}>How it works</p>
           <h2 id="how-title" className={styles.sectionTitle}>
-            Simple for buyers. Fair for sellers.
+            {/* Each sentence stays on one line; lines only break between sentences. */}
+            <span className={styles.phrase}>Easy to buy.</span> <span className={styles.phrase}>Easy to sell.</span>{' '}
+            <span className={styles.phrase}>Fair to both.</span>
           </h2>
         </header>
         <StepGroup id="how-buyers" eyebrow="For buyers" title="Shop with confidence" photo={PHOTOS.buyers} steps={STEPS.buyers} cta={{ to: '/products', label: 'Browse products' }} />
