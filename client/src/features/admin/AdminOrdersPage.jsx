@@ -54,7 +54,9 @@ export default function AdminOrdersPage() {
                       <span className={styles.muted}>{o.buyer?.email}</span>
                     </td>
                     <td>{o.shop?.name}</td>
-                    <td>{o.charge && o.charge.currency !== 'USD' ? formatMoney(o.charge.totalMinor, o.charge.currency) : formatUsd(o.totalCents)}</td>
+                    <td>{o.charge && o.charge.currency !== 'USD' ? formatMoney(o.charge.totalMinor, o.charge.currency) : formatUsd(o.totalCents)}
+                      {o.charge?.testRate && <span className={styles.muted}> (TEST RATE)</span>}
+                    </td>
                     <td>{o.flags.map((f) => `${f.type === 'payment_mismatch' ? 'Payment mismatch' : 'Refund needed'}: ${f.reason}`).join(' ')}</td>
                   </tr>
                 ))}

@@ -97,7 +97,7 @@ export async function listFlaggedOrders(_req, res) {
       orderNumber: o.orderNumber,
       status: o.status,
       totalCents: o.amounts.totalCents,
-      charge: o.charge && { currency: o.charge.currency, totalMinor: o.charge.totalMinor },
+      charge: o.charge && { currency: o.charge.currency, totalMinor: o.charge.totalMinor, testRate: o.charge.fxSource === 'test_fallback' },
       buyer: o.buyer && { name: o.buyer.name, email: o.buyer.email },
       shop: o.shop && { name: o.shop.name, slug: o.shop.slug },
       flags: o.flags.filter((f) => !f.resolvedAt).map((f) => ({ type: f.type, reason: f.reason, at: f.at })),

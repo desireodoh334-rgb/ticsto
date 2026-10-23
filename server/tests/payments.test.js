@@ -6,6 +6,7 @@ import { createApp } from '../src/app.js';
 import { Category, Order, Product, Shop, User } from '../src/models/index.js';
 import { seedCategories } from '../src/services/categorySeed.js';
 import { chargeAmounts, clearRateCache, convertMinor, getRate, STALE_LIMIT_MS } from '../src/services/fx.js';
+import { env } from '../src/config/env.js';
 import { releaseExpiredReservations } from '../src/services/stock.js';
 import { hashPassword } from '../src/utils/password.js';
 
@@ -88,8 +89,38 @@ describe('test mode only', () => {
     (await load({}, 'no-keys'))();
   });
 
+  test('an invalid TEST_FALLBACK_NGN_RATE stops the server', async () => {
+    assert.throws(await load({ TEST_FALLBACK_NGN_RATE: 'abc' }, 'fallback-bad'), /TEST_FALLBACK_NGN_RATE/);
+    assert.throws(await load({ TEST_FALLBACK_NGN_RATE: '5' }, 'fallback-low'), /TEST_FALLBACK_NGN_RATE/);
+    (await load({ TEST_FALLBACK_NGN_RATE: '1600' }, 'fallback-ok'))();
+  });
+
   test('a manual rate is refused in production', async () => {
     assert.throws(await load({ NODE_ENV: 'production', FX_MANUAL_NGN_PER_USD: '1500' }, 'manual-prod'), /FX_MANUAL_NGN_PER_USD/);
+  });
+
+  test('the real client asks for NGN per US$ the way Flutterwave documents it', async () => {
+    const { flutterwaveClient } = await import('../src/services/flutterwave.js');
+    const realFetch = globalThis.fetch;
+    const saved = env.flutterwave.secretKey;
+    let url;
+    env.flutterwave.secretKey = 'FLWSECK_TEST-unit-X';
+    // Shape of Flutterwave's documented response: data.rate is USD per 1 NGN.
+    globalThis.fetch = async (u) => {
+      url = new URL(u);
+      return Response.json({ status: 'success', data: { rate: 0.000694329, source: { currency: 'NGN', amount: 144023.9425 }, destination: { currency: 'USD', amount: 100 } } });
+    };
+    try {
+      const rate = await flutterwaveClient.getRate('NGN', 'USD');
+      assert.equal(url.pathname, '/v3/transfers/rates');
+      assert.equal(url.searchParams.get('source_currency'), 'NGN');
+      assert.equal(url.searchParams.get('destination_currency'), 'USD');
+      assert.equal(url.searchParams.get('amount'), '100');
+      assert.ok(Math.abs(rate - 1440.239425) < 1e-9);
+    } finally {
+      globalThis.fetch = realFetch;
+      env.flutterwave.secretKey = saved;
+    }
   });
 
   test('without a secret key, the real client answers "not set up" and calls nothing', async () => {
@@ -152,6 +183,62 @@ describe('exchange rate', () => {
     } finally {
       console.error = error;
     }
+  });
+});
+
+describe('test-mode fallback rate', () => {
+  const TEST_KEYS = { secretKey: 'FLWSECK_TEST-abc-X', publicKey: 'FLWPUBK_TEST-abc-X', encryptionKey: 'FLWSECK_TEST1234' };
+  const saved = { ...env.flutterwave };
+  const quiet = async (fn) => {
+    const { warn, error } = console;
+    console.warn = console.error = () => {};
+    try {
+      return await fn();
+    } finally {
+      Object.assign(console, { warn, error });
+    }
+  };
+  beforeEach(() => Object.assign(env.flutterwave, TEST_KEYS));
+  after(() => Object.assign(env.flutterwave, saved));
+
+  test('used when the lookup fails and all keys are test keys', async () => {
+    flw.failRate = true;
+    const fx = await quiet(() => getRate('NGN', flw));
+    assert.deepEqual([fx.rate, fx.source], [1500, 'test_fallback']);
+  });
+
+  test('never used with a live key, or when a key is missing', async () => {
+    flw.failRate = true;
+    for (const keys of [{ secretKey: 'FLWSECK-live-X' }, { publicKey: 'FLWPUBK-live-X' }, { encryptionKey: 'abcdef123456' }, { encryptionKey: undefined }]) {
+      Object.assign(env.flutterwave, TEST_KEYS, keys);
+      await quiet(() => assert.rejects(getRate('NGN', flw), (err) => err.status === 503));
+    }
+  });
+
+  test('a real rate under an hour old is still preferred', async () => {
+    const t0 = Date.now();
+    await getRate('NGN', flw, t0);
+    flw.failRate = true;
+    const fx = await quiet(() => getRate('NGN', flw, t0 + 30 * 60_000));
+    assert.equal(fx.source, 'flutterwave');
+  });
+
+  test('orders record it, and the buyer is told it is a TEST RATE', async () => {
+    flw.failRate = true;
+    const { cookie, checkout } = await quiet(() => placedCheckout());
+    const orders = await Order.find({ checkoutId: checkout.checkoutId });
+    assert.ok(orders.every((o) => o.charge.fxSource === 'test_fallback' && o.charge.fxRate === 1500));
+    assert.equal(orders[0].charge.totalMinor, orders[0].amounts.totalCents * 1500);
+    assert.equal(checkout.charge.testRate, true);
+    const mine = await request(app).get('/api/orders/mine').set('Cookie', cookie);
+    assert.ok(mine.body.orders.every((o) => o.charge.testRate === true));
+    const q = await quiet(() => request(app).post('/api/cart/quote').send({ items: [{ productId: orders[0].items[0].product.toString(), qty: 1 }], country: 'NG' }));
+    assert.equal(q.body.quote.charge.testRate, true);
+  });
+
+  test('a real rate is not labelled as a test rate', async () => {
+    const { checkout } = await placedCheckout();
+    assert.equal(checkout.charge.testRate, false);
   });
 });
 

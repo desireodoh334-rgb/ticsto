@@ -86,6 +86,17 @@ export function ShopGroup({ group, editable, cart }) {
   );
 }
 
+// Shown whenever the test-mode fallback rate is used instead of Flutterwave's.
+export function TestRateNote() {
+  return (
+    <dd className={styles.rateNote}>
+      <Alert variant="warning" title="TEST RATE">
+        <p>Flutterwave’s exchange rate wasn’t available, so a fixed test-mode rate is used. This only happens in test mode.</p>
+      </Alert>
+    </dd>
+  );
+}
+
 export function Totals({ quote }) {
   return (
     <dl className={styles.totals}>
@@ -102,6 +113,7 @@ export function Totals({ quote }) {
           <dd className={`${styles.muted} ${styles.rateNote}`}>
             At today’s rate, {formatRate(quote.charge.fxRate, quote.charge.currency)}. The rate is fixed when you place the order.
           </dd>
+          {quote.charge.testRate && <TestRateNote />}
         </>
       )}
     </dl>

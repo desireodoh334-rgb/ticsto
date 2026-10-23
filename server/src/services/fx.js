@@ -1,5 +1,5 @@
 import { business, PAYOUT_CURRENCIES } from '../config/business.js';
-import { env } from '../config/env.js';
+import { allFlutterwaveKeysAreTest, env } from '../config/env.js';
 import { HttpError } from '../utils/HttpError.js';
 
 // Exchange rates for charging buyers in their local currency.
@@ -8,6 +8,10 @@ import { HttpError } from '../utils/HttpError.js';
 // currency per 1 US$. A rate is reused for up to 10 minutes. If Flutterwave
 // can't be reached, the last rate is used for up to 60 minutes; after that
 // checkout is refused with a clear message rather than guessing a rate.
+// TEST MODE ONLY: if there's still no rate and all three Flutterwave keys are
+// test keys, TEST_FALLBACK_NGN_RATE (default 1500) is used and the order is
+// marked fxSource 'test_fallback', shown to buyers as "TEST RATE". With any
+// live key this never applies (and the server refuses to start anyway).
 // For development without keys, FX_MANUAL_NGN_PER_USD sets a fixed rate
 // (refused in production).
 //
@@ -52,6 +56,10 @@ export async function getRate(currency, flutterwave, now = Date.now()) {
     if (cached && now - cached.fetchedAt < STALE_LIMIT_MS) {
       console.warn(`[fx] Using the ${currency} rate from ${new Date(cached.fetchedAt).toISOString()}: ${err.message}`);
       return { rate: cached.rate, source: 'flutterwave', fetchedAt: new Date(cached.fetchedAt) };
+    }
+    if (currency === 'NGN' && allFlutterwaveKeysAreTest()) {
+      console.warn(`[fx] TEST MODE: Flutterwave rate lookup failed (${err.message}); using TEST_FALLBACK_NGN_RATE ${env.testFallbackNgnRate}`);
+      return { rate: env.testFallbackNgnRate, source: 'test_fallback', fetchedAt: new Date(now) };
     }
     console.error(`[fx] No usable ${currency} rate: ${err.message}`);
     throw new HttpError(503, err.status === 503 ? err.message : UNAVAILABLE);

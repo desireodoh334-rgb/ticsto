@@ -46,9 +46,11 @@ async function call(path, { method = 'GET', body } = {}) {
 
 export const flutterwaveClient = {
   async getRate(from, to) {
-    // "How much `from` is needed to send 1 `to`", e.g. NGN per 1 USD.
-    const d = await call(`/transfers/rates?amount=1&destination_currency=${to}&source_currency=${from}`);
-    const rate = d?.source?.amount && d?.destination?.amount ? d.source.amount / d.destination.amount : d?.rate;
+    // "How much `from` is needed to send `amount` of `to`", e.g. NGN for US$100.
+    // `amount` is in the destination currency; data.rate is `to` per 1 `from`
+    // (e.g. 0.000694 USD per NGN), so `from` per `to` is source / destination.
+    const d = await call(`/transfers/rates?amount=100&destination_currency=${to}&source_currency=${from}`);
+    const rate = d?.source?.amount && d?.destination?.amount ? d.source.amount / d.destination.amount : d?.rate > 0 ? 1 / d.rate : NaN;
     return Number(rate);
   },
 

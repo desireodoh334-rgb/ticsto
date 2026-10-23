@@ -32,6 +32,7 @@ export function buyerOrderView(o) {
     charge: {
       currency: o.charge.currency,
       fxRate: o.charge.fxRate,
+      testRate: o.charge.fxSource === 'test_fallback',
       subtotalMinor: o.charge.subtotalMinor,
       shippingMinor: o.charge.shippingMinor,
       totalMinor: o.charge.totalMinor,
@@ -50,7 +51,7 @@ function checkoutView(orders) {
     status: paid ? 'paid' : orders.every((o) => o.status === 'pending_payment') ? 'awaiting_payment' : orders[0].status,
     expiresAt: !paid && orders[0].reservation.status === 'held' ? orders[0].reservation.expiresAt : undefined,
     totalCents: orders.reduce((sum, o) => sum + o.amounts.totalCents, 0),
-    charge: { ...checkoutTotals(orders), fxRate: orders[0].charge.fxRate },
+    charge: { ...checkoutTotals(orders), fxRate: orders[0].charge.fxRate, testRate: orders[0].charge.fxSource === 'test_fallback' },
     orders: orders.map(buyerOrderView),
   };
 }
@@ -63,7 +64,7 @@ export async function quote(req, res) {
   const currency = country ? chargeCurrencyFor(country) : 'USD';
   if (currency !== 'USD' && result.totalCents > 0) {
     const fx = await getRate(currency, req.app.locals.flutterwave).catch(() => null);
-    if (fx) body.charge = { currency, fxRate: fx.rate, totalMinor: convertMinor(result.totalCents, fx.rate), estimate: true };
+    if (fx) body.charge = { currency, fxRate: fx.rate, totalMinor: convertMinor(result.totalCents, fx.rate), estimate: true, ...(fx.source === 'test_fallback' && { testRate: true }) };
   }
   res.json({ quote: body });
 }

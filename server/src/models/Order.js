@@ -55,7 +55,8 @@ const chargeSchema = new mongoose.Schema(
   {
     currency: currencyCode({ required: true }),
     fxRate: { type: Number, required: true, min: 0 }, // charge currency per 1 US$
-    fxSource: { type: String, enum: ['flutterwave', 'manual', 'fixed'], required: true },
+    // 'test_fallback': TEST_FALLBACK_NGN_RATE was used (test mode only)
+    fxSource: { type: String, enum: ['flutterwave', 'manual', 'fixed', 'test_fallback'], required: true },
     fxLockedAt: { type: Date, required: true },
     subtotalMinor: cents({ required: true }),
     shippingMinor: cents({ required: true }),

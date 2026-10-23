@@ -37,7 +37,9 @@ export default function OrdersPage() {
                   {new Date(o.createdAt).toLocaleDateString()} · {o.shop?.name} · {o.items.reduce((n, i) => n + i.qty, 0)} item(s)
                 </span>
               </div>
-              <span className={styles.orderTotal}>{o.charge && o.charge.currency !== 'USD' ? formatMoney(o.charge.totalMinor, o.charge.currency) : formatUsd(o.totalCents)}</span>
+              <span className={styles.orderTotal}>{o.charge && o.charge.currency !== 'USD' ? formatMoney(o.charge.totalMinor, o.charge.currency) : formatUsd(o.totalCents)}
+                {o.charge?.testRate && <span className={styles.muted}> (TEST RATE)</span>}
+              </span>
               <StatusBadge status={o.status} />
             </li>
           ))}
