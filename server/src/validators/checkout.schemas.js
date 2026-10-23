@@ -43,3 +43,8 @@ export const checkoutSchema = z.object({
   // The total the buyer saw. If prices changed since, checkout stops and shows the new total.
   expectedTotalCents: z.number().int().min(0),
 });
+
+// Flutterwave's transaction id from the redirect (?transaction_id=…)
+export const verifySchema = z.object({
+  transactionId: z.union([z.string(), z.number()]).transform(String).pipe(z.string().regex(/^\d{1,20}$/, 'Invalid transaction.')),
+});

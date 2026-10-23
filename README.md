@@ -129,7 +129,7 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 
 - **Cart**: kept in the browser (`localStorage`, product ids and quantities only). Every time it's shown, the server prices it (`POST /api/cart/quote`), so prices always come from the database. Lines are grouped by shop, and every problem is listed: sold out, not enough stock, item no longer available, shop has no shipping fee yet, delivery outside the shop's country, buying from your own shop.
 - **Shipping**: each seller sets one flat fee per order in US$ on their dashboard (0 = free). Buyers can't check out from a shop until it's set.
-- **Checkout**: needs a signed-in buyer. `POST /api/checkout` creates one order per shop, all sharing one `checkoutId` and one payment reference (`ticsto-<checkoutId>`), so the buyer pays once. Checkout stops (409) if the total differs from what the buyer saw.
+- **Checkout**: needs a signed-in buyer. `POST /api/checkout` creates one order per shop, all sharing one `checkoutId`, so the buyer pays once. Checkout stops (409) if the total differs from what the buyer saw.
 - **Domestic only by default**: the delivery address must be in the shop's country. Set `ALLOW_CROSS_BORDER=true` to allow cross-border orders.
 - **Money** (USD cents, `server/src/services/pricing.js`):
   - commission is worked out per line on the item price only, with the shop's override first, then the category's, then `COMMISSION_RATE`;
@@ -146,6 +146,25 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
   - if the stock has sold out meanwhile, the order is **flagged `refund_needed`**. It's listed at `/admin/orders` and logged as `REFUND NEEDED`.
 - **Limits**: one active checkout per buyer, and checkouts are rate-limited (20 per 15 minutes), so nobody can hold all the stock.
 - **Known limit**: without database transactions, a server crash in the moment between cancelling an order and returning its stock would lose that stock (never double it). Step 11 can add transactions on a MongoDB replica set or Atlas.
+
+## Payments (Flutterwave, test mode only)
+
+- **Test mode only**: the server refuses to start if `FLW_SECRET_KEY`, `FLW_PUBLIC_KEY` or `FLW_ENCRYPTION_KEY` is not a test key (`FLWSECK_TEST-…`, `FLWPUBK_TEST-…`). Without keys it still starts, and "Pay now" says payments aren't set up.
+- **Currency**: buyers in Nigeria pay in NGN. Prices stay in US$ cents in the database.
+- **Exchange rate** (`server/src/services/fx.js`):
+  - fetched from Flutterwave's rates API (`GET /v3/transfers/rates`) and reused for 10 minutes;
+  - locked when the order is placed and stored on each order (`charge.fxRate`, `charge.fxLockedAt`), with every amount converted to kobo: total, commission and seller net (commission + seller net = total, exactly);
+  - the seller is paid `charge.sellerNetMinor` in step 8, at that same rate, so TICSTO carries no FX risk;
+  - if Flutterwave can't be reached, the last rate is used for up to 60 minutes; after that, checkout is refused ("We can't confirm today's exchange rate…", 503) and no stock is held. The cart then shows US$ only;
+  - rates outside ₦100–₦100,000 per US$1 are rejected as implausible;
+  - for local development without keys, `FX_MANUAL_NGN_PER_USD` sets a fixed rate (refused when `NODE_ENV=production`).
+- **Paying** (redirect flow): `POST /api/checkout/:checkoutId/pay` creates a Flutterwave payment (card, bank transfer, USSD) for the whole checkout and returns the link. Each attempt gets its own reference, `ticsto-<checkoutId>-<attempt>`. Only possible while the stock is held.
+- **Verifying**: Flutterwave sends the buyer back to `/checkout/:checkoutId?transaction_id=…`. The page calls `POST /api/checkout/:checkoutId/verify`, and the server asks Flutterwave (`GET /v3/transactions/:id/verify`) for the real status, reference, currency and amount. The redirect's own `status` is never trusted. Orders are marked paid (escrow held) only if the payment is successful, belongs to this checkout, is in the order's currency and covers the full total. Too little money or the wrong currency is flagged `payment_mismatch` and logged instead.
+- **Webhook**: `POST /api/payments/flutterwave/webhook`. The `verif-hash` header must equal `FLW_WEBHOOK_HASH` (constant-time compare), or it gets 401. For `charge.completed` the server re-verifies with Flutterwave exactly as above and ignores the amounts in the body. Marking paid is a single conditional update per order, so the redirect and the webhook arriving together can't mark an order paid twice.
+- **Late payments**: if the 15 minutes ran out first, the stock is taken again; if it sold out meanwhile, the order is flagged `refund_needed` (see stock reservation).
+- **Flutterwave fee**: `PROCESSOR_FEE_PAYER=platform`. The fee reported by Flutterwave is stored per order (`charge.processorFeeMinor`) and comes out of TICSTO's commission, not the seller's net.
+- **Refunds** are manual for now, in the Flutterwave dashboard.
+- **Trying it locally**: set the test keys, place an order, press **Pay now** and use a Flutterwave test card (listed in Flutterwave's docs under "Testing helpers"). The webhook can't reach `localhost`, so locally the return page does the verification; after a "still processing" answer, **Check again** asks Flutterwave once more.
 
 ## Client pages
 
@@ -171,7 +190,7 @@ Set in `server/.env`, with defaults in `server/src/config/business.js`:
 Key decisions:
 
 - Buyers pay TICSTO's account in full; sellers are paid by Flutterwave Transfer when an order's escrow releases (one payout per order).
-- Prices are in USD (stored as integer cents). Buyers see a local-currency estimate; sellers are paid in their own currency at the rate locked at payout time, and TICSTO absorbs FX differences.
+- Prices are in USD (stored as integer cents). Nigerian buyers pay in NGN at a rate locked at checkout and stored on the order; sellers are paid at that same locked rate, so TICSTO carries no FX risk.
 - Sellers (via shop approval) and products both go through admin approval.
 - The cart is client-side. No product variants yet.
 
@@ -187,6 +206,6 @@ Key decisions:
 - [x] Shops: seller application with private ID documents, admin approval
 - [x] Products: categories, seller CRUD with photos, admin approval queue, search and filters
 - [x] Cart (client-side) and checkout: one order per shop, flat shipping per shop, 15-minute stock reservation, domestic-only setting
-- [ ] Flutterwave payments (test mode)
+- [x] Flutterwave payments (test mode): NGN at a rate locked at checkout, redirect flow, server-side verification, webhook
 - [ ] Escrow, payouts, ledger
 - [ ] Disputes, reviews, listing reports

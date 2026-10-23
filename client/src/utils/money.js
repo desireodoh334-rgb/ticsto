@@ -5,3 +5,13 @@ export const formatUsd = (cents) => usd.format(cents / 100);
 
 // 2550 -> "25.50", for price inputs.
 export const centsToInput = (cents) => (cents == null ? '' : (cents / 100).toFixed(2));
+
+const formatters = {};
+// Amounts in a currency's minor unit (kobo for NGN, cents for USD).
+export function formatMoney(minor, currency) {
+  formatters[currency] ??= new Intl.NumberFormat('en-NG', { style: 'currency', currency });
+  return formatters[currency].format(minor / 100);
+}
+
+// "₦1,530.75 per US$1"
+export const formatRate = (rate, currency) => `${formatMoney(Math.round(rate * 100), currency)} per US$1`;

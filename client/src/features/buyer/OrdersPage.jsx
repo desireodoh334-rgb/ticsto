@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import Alert from '../../components/Alert.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import { api } from '../../api/client.js';
-import { formatUsd } from '../../utils/money.js';
+import { formatMoney, formatUsd } from '../../utils/money.js';
 import styles from './Account.module.css';
 
 export default function OrdersPage() {
@@ -37,7 +37,7 @@ export default function OrdersPage() {
                   {new Date(o.createdAt).toLocaleDateString()} · {o.shop?.name} · {o.items.reduce((n, i) => n + i.qty, 0)} item(s)
                 </span>
               </div>
-              <span className={styles.orderTotal}>{formatUsd(o.totalCents)}</span>
+              <span className={styles.orderTotal}>{o.charge && o.charge.currency !== 'USD' ? formatMoney(o.charge.totalMinor, o.charge.currency) : formatUsd(o.totalCents)}</span>
               <StatusBadge status={o.status} />
             </li>
           ))}

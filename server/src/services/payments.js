@@ -1,0 +1,133 @@
+import { timingSafeEqual } from 'node:crypto';
+import { env } from '../config/env.js';
+import { Order } from '../models/index.js';
+import { HttpError } from '../utils/HttpError.js';
+import { claimStockForPaidOrder } from './stock.js';
+
+// Flutterwave redirect checkout, test mode only.
+//
+// Rule: an order is only marked paid after TICSTO asks Flutterwave directly
+// (verifyTransaction) and the answer matches this checkout: status
+// "successful", our tx_ref, the right currency and at least the right amount.
+// The browser redirect and the webhook only say "go and check"; their own
+// contents are never trusted.
+
+export const PAYMENT_OPTIONS = 'card,banktransfer,ussd';
+const TX_REF = /^ticsto-([0-9a-f-]{36})-(\d+)$/;
+
+const toMinor = (major) => Math.round(Number(major) * 100);
+const toMajor = (minor) => Number((minor / 100).toFixed(2));
+
+export function checkoutTotals(orders) {
+  return {
+    currency: orders[0].charge.currency,
+    totalMinor: orders.reduce((n, o) => n + o.charge.totalMinor, 0),
+  };
+}
+
+// Creates a Flutterwave payment link for an unpaid checkout.
+export async function startPayment(orders, buyer, flutterwave) {
+  const now = new Date();
+  if (orders.every((o) => o.payment.status === 'successful')) throw new HttpError(409, 'This order is already paid.');
+  if (orders.some((o) => o.status !== 'pending_payment' || o.reservation.status !== 'held' || o.reservation.expiresAt <= now)) {
+    throw new HttpError(409, 'Time’s up: this order can no longer be paid. Please check out again.');
+  }
+
+  const checkoutId = orders[0].checkoutId;
+  const attempt = Math.max(...orders.map((o) => o.payment.attempts)) + 1;
+  const txRef = `ticsto-${checkoutId}-${attempt}`;
+  const { currency, totalMinor } = checkoutTotals(orders);
+
+  const { link } = await flutterwave.createPayment({
+    tx_ref: txRef,
+    amount: toMajor(totalMinor),
+    currency,
+    redirect_url: `${env.clientUrl}/checkout/${checkoutId}`,
+    payment_options: PAYMENT_OPTIONS,
+    customer: { email: buyer.email, name: buyer.name, ...(buyer.phone && { phonenumber: buyer.phone }) },
+    customizations: { title: 'TICSTO', description: `${orders.length} order${orders.length > 1 ? 's' : ''}: ${orders.map((o) => o.orderNumber).join(', ')}` },
+    meta: { checkoutId },
+  });
+
+  await Order.updateMany({ checkoutId }, { $set: { 'payment.txRef': txRef, 'payment.attempts': attempt } });
+  return { link };
+}
+
+// Spreads Flutterwave's fee across the orders by their totals; the last order
+// takes the rounding remainder so the parts add up exactly.
+function splitFee(orders, feeMinor, totalMinor) {
+  let given = 0;
+  return orders.map((o, i) => {
+    const share = i === orders.length - 1 ? feeMinor - given : Math.floor((feeMinor * o.charge.totalMinor) / totalMinor);
+    given += share;
+    return share;
+  });
+}
+
+async function flagMismatch(checkoutId, reason) {
+  await Order.updateMany(
+    { checkoutId, flags: { $not: { $elemMatch: { type: 'payment_mismatch', resolvedAt: null } } } },
+    { $push: { flags: { type: 'payment_mismatch', reason } } }
+  );
+  console.warn(`[payments] PAYMENT MISMATCH for checkout ${checkoutId}: ${reason}`);
+}
+
+// Verifies a transaction with Flutterwave and, if it checks out, marks the
+// checkout's orders paid. Safe to call any number of times, from the redirect
+// and the webhook at once.
+// Returns { status: 'paid' | 'failed' | 'pending' | 'mismatch', checkoutId }.
+export async function confirmPayment(transactionId, flutterwave, { checkoutId: expectedCheckoutId } = {}) {
+  const tx = await flutterwave.verifyTransaction(transactionId);
+  const match = TX_REF.exec(tx?.tx_ref ?? '');
+  if (!match) throw new HttpError(400, 'This payment isn’t for a TICSTO order.');
+  const checkoutId = match[1];
+  if (expectedCheckoutId && checkoutId !== expectedCheckoutId) throw new HttpError(400, 'This payment belongs to a different order.');
+
+  const orders = await Order.find({ checkoutId }).sort({ _id: 1 });
+  if (!orders.length) throw new HttpError(404, 'Order not found.');
+
+  if (tx.status !== 'successful') return { status: tx.status === 'failed' ? 'failed' : 'pending', checkoutId };
+
+  const { currency, totalMinor } = checkoutTotals(orders);
+  const paidMinor = toMinor(tx.amount);
+  if (tx.currency !== currency || paidMinor < totalMinor) {
+    await flagMismatch(checkoutId, `Flutterwave transaction ${tx.id}: paid ${tx.currency} ${toMajor(paidMinor)}, expected ${currency} ${toMajor(totalMinor)}.`);
+    return { status: 'mismatch', checkoutId };
+  }
+
+  const fees = splitFee(orders, toMinor(tx.app_fee ?? 0), totalMinor);
+  const now = new Date();
+  for (const [i, order] of orders.entries()) {
+    // Only the first confirmation for this order does anything.
+    const updated = await Order.findOneAndUpdate(
+      { _id: order._id, 'payment.status': { $ne: 'successful' } },
+      {
+        $set: {
+          'payment.status': 'successful',
+          'payment.flwTransactionId': String(tx.id),
+          'payment.txRef': tx.tx_ref,
+          'payment.currency': tx.currency,
+          'payment.amountMinor': i === orders.length - 1 ? paidMinor - orders.slice(0, -1).reduce((n, o) => n + o.charge.totalMinor, 0) : order.charge.totalMinor,
+          'payment.paidAt': now,
+          'charge.processorFeeMinor': fees[i],
+          status: 'paid',
+          'escrow.status': 'held',
+          'escrow.heldAt': now,
+        },
+        $push: { statusHistory: { status: 'paid', at: now, note: `Flutterwave transaction ${tx.id}` } },
+      },
+      { returnDocument: 'after' }
+    );
+    if (updated) await claimStockForPaidOrder(updated._id);
+  }
+  return { status: 'paid', checkoutId };
+}
+
+// Flutterwave signs webhooks by sending our secret hash in the verif-hash header.
+export function webhookHashMatches(received) {
+  const expected = env.flutterwave.webhookHash;
+  if (!expected || typeof received !== 'string') return false;
+  const a = Buffer.from(received);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}

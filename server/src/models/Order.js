@@ -51,12 +51,35 @@ const amountsSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const chargeSchema = new mongoose.Schema(
+  {
+    currency: currencyCode({ required: true }),
+    fxRate: { type: Number, required: true, min: 0 }, // charge currency per 1 US$
+    fxSource: { type: String, enum: ['flutterwave', 'manual', 'fixed'], required: true },
+    fxLockedAt: { type: Date, required: true },
+    subtotalMinor: cents({ required: true }),
+    shippingMinor: cents({ required: true }),
+    totalMinor: cents({ required: true }),
+    commissionMinor: cents({ required: true }),
+    sellerNetMinor: cents({ required: true }),
+    // This order's share of Flutterwave's fee, known once the payment is verified
+    processorFeeMinor: cents({ default: 0 }),
+  },
+  { _id: false }
+);
+
 const paymentSchema = new mongoose.Schema(
   {
     provider: { type: String, default: 'flutterwave' },
-    // One payment can cover several orders (same checkoutId), so txRef is not unique per order.
+    // One payment can cover several orders (same checkoutId), so txRef is not
+    // unique per order. Each attempt gets a new reference:
+    // ticsto-<checkoutId>-<attempt>
     txRef: { type: String, required: true },
+    attempts: { type: Number, default: 0, min: 0 },
     flwTransactionId: String,
+    // As verified with Flutterwave
+    currency: currencyCode(),
+    amountMinor: cents(),
     status: { type: String, enum: PAYMENT_STATUSES, default: 'pending' },
     paidAt: Date,
   },
@@ -83,7 +106,9 @@ export const RESERVATION_STATUSES = ['held', 'released', 'consumed'];
 
 // Problems an admin must act on, e.g. a payment that arrived after the
 // reserved stock was sold to someone else.
-export const ORDER_FLAG_TYPES = ['refund_needed'];
+//   payment_mismatch: Flutterwave reported a successful payment for this
+//   checkout with the wrong amount or currency; the order is not marked paid.
+export const ORDER_FLAG_TYPES = ['refund_needed', 'payment_mismatch'];
 const orderFlagSchema = new mongoose.Schema(
   {
     type: { type: String, enum: ORDER_FLAG_TYPES, required: true },
@@ -119,11 +144,11 @@ const orderSchema = new mongoose.Schema(
     },
     amounts: { type: amountsSchema, required: true },
 
-    // The local-currency estimate shown to the buyer at checkout (display only)
-    display: {
-      currency: currencyCode({ default: 'USD' }),
-      fxRate: { type: Number, min: 0, default: 1 },
-    },
+    // What the buyer is charged, in their currency (Nigeria: NGN), using the
+    // exchange rate locked at checkout. The seller is paid sellerNetMinor in
+    // this same currency at this same rate (step 8), so TICSTO carries no FX
+    // risk. Minor units: kobo for NGN, cents for USD.
+    charge: { type: chargeSchema, required: true },
 
     shippingAddress: { type: addressSchema, required: true },
     tracking: {
@@ -155,6 +180,7 @@ const orderSchema = new mongoose.Schema(
 orderSchema.index({ buyer: 1, createdAt: -1 });
 orderSchema.index({ shop: 1, status: 1, createdAt: -1 });
 orderSchema.index({ 'payment.txRef': 1 });
+orderSchema.index({ 'payment.flwTransactionId': 1 });
 orderSchema.index({ 'escrow.status': 1, 'escrow.autoReleaseAt': 1 }); // auto-release job
 orderSchema.index({ 'reservation.status': 1, 'reservation.expiresAt': 1 }); // reservation expiry job
 orderSchema.index({ 'flags.type': 1, 'flags.resolvedAt': 1 });

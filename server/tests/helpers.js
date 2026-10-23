@@ -11,6 +11,9 @@ process.env.JWT_EXPIRES_IN = '7d';
 process.env.DATA_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
 process.env.PRIVATE_UPLOAD_DIR = mkdtempSync(join(tmpdir(), 'ticsto-private-'));
 delete process.env.SELLER_COUNTRIES; // default: Nigeria only
+// Payments: tests use a fake Flutterwave client (fakeFlutterwave below).
+for (const k of ['FLW_PUBLIC_KEY', 'FLW_SECRET_KEY', 'FLW_ENCRYPTION_KEY', 'FX_MANUAL_NGN_PER_USD']) delete process.env[k];
+process.env.FLW_WEBHOOK_HASH = 'test-webhook-hash';
 
 let mongo;
 
@@ -43,3 +46,35 @@ export const validBuyer = Object.freeze({
   password: 'correct horse battery',
   country: 'NG',
 });
+
+// Stands in for Flutterwave in tests: a settable NGN rate, recorded payment
+// requests, and transactions to "verify".
+export function fakeFlutterwave({ rate = 1500 } = {}) {
+  const fake = {
+    rate,
+    rateCalls: 0,
+    failRate: false,
+    payments: [],
+    transactions: new Map(),
+    async getRate() {
+      fake.rateCalls++;
+      if (fake.failRate) throw new Error('rates API down');
+      return fake.rate;
+    },
+    async createPayment(payload) {
+      fake.payments.push(payload);
+      return { link: `https://checkout.flutterwave.test/pay/${payload.tx_ref}` };
+    },
+    async verifyTransaction(id) {
+      const tx = fake.transactions.get(String(id));
+      if (!tx) throw Object.assign(new Error('Transaction not found'), { status: 502 });
+      return tx;
+    },
+    // Records what Flutterwave would report for a payment.
+    addTransaction(tx) {
+      fake.transactions.set(String(tx.id), tx);
+      return tx;
+    },
+  };
+  return fake;
+}

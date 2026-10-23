@@ -214,3 +214,13 @@ fieldset.group {
 .summary > * + * {
   margin-top: var(--space-3);
 }
+
+.rateNote {
+  grid-column: 1 / -1;
+  padding-left: 0;
+  text-align: left;
+}
+
+.subtle {
+  margin: 0 0 var(--space-4);
+}

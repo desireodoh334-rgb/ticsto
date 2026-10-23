@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import Alert from '../../components/Alert.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import { api } from '../../api/client.js';
-import { formatUsd } from '../../utils/money.js';
+import { formatMoney, formatUsd } from '../../utils/money.js';
 import styles from './Admin.module.css';
 
 // For now: orders that need an admin, e.g. a payment that arrived after the
@@ -19,14 +19,17 @@ export default function AdminOrdersPage() {
     <>
       <title>Orders · TICSTO</title>
       <h1>Orders</h1>
-      <h2>Needs a refund</h2>
+      <h2>Needs attention</h2>
       {state.loading && <p role="status">Loading…</p>}
       {state.error && <Alert variant="error" title={state.error} />}
-      {state.orders?.length === 0 && <p className={styles.empty}>Nothing needs a refund.</p>}
+      {state.orders?.length === 0 && <p className={styles.empty}>Nothing needs attention.</p>}
       {state.orders?.length > 0 && (
         <>
-          <Alert variant="warning" title={`${state.orders.length} order${state.orders.length > 1 ? 's need' : ' needs'} a refund.`}>
-            <p>The buyer paid, but the items had sold out. Refunds through Flutterwave come in a later step; refund these manually for now.</p>
+          <Alert variant="warning" title={`${state.orders.length} order${state.orders.length > 1 ? 's need' : ' needs'} attention.`}>
+            <p>
+              <strong>Refund needed</strong>: the buyer paid, but the items had sold out. <strong>Payment mismatch</strong>: Flutterwave received less than the order total, or a
+              different currency, so the order wasn’t marked paid. Handle both manually in the Flutterwave dashboard for now.
+            </p>
           </Alert>
           <div className={styles.tableWrap}>
             <table className={styles.table}>
@@ -51,8 +54,8 @@ export default function AdminOrdersPage() {
                       <span className={styles.muted}>{o.buyer?.email}</span>
                     </td>
                     <td>{o.shop?.name}</td>
-                    <td>{formatUsd(o.totalCents)}</td>
-                    <td>{o.flags.map((f) => f.reason).join(' ')}</td>
+                    <td>{o.charge && o.charge.currency !== 'USD' ? formatMoney(o.charge.totalMinor, o.charge.currency) : formatUsd(o.totalCents)}</td>
+                    <td>{o.flags.map((f) => `${f.type === 'payment_mismatch' ? 'Payment mismatch' : 'Refund needed'}: ${f.reason}`).join(' ')}</td>
                   </tr>
                 ))}
               </tbody>

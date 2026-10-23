@@ -1,9 +1,19 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { cancelCheckout, checkoutConfig, createCheckout, getCheckout, myOrders, quote } from '../controllers/checkout.controller.js';
+import {
+  cancelCheckout,
+  checkoutConfig,
+  createCheckout,
+  flutterwaveWebhook,
+  getCheckout,
+  myOrders,
+  payCheckout,
+  quote,
+  verifyCheckout,
+} from '../controllers/checkout.controller.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
-import { checkoutSchema, quoteSchema } from '../validators/checkout.schemas.js';
+import { checkoutSchema, quoteSchema, verifySchema } from '../validators/checkout.schemas.js';
 
 export function checkoutRoutes({ checkoutRateLimit = 20 } = {}) {
   const router = Router();
@@ -22,6 +32,9 @@ export function checkoutRoutes({ checkoutRateLimit = 20 } = {}) {
   router.post('/checkout', requireAuth, limiter, validateBody(checkoutSchema), createCheckout);
   router.get('/checkout/:checkoutId', requireAuth, getCheckout);
   router.post('/checkout/:checkoutId/cancel', requireAuth, cancelCheckout);
+  router.post('/checkout/:checkoutId/pay', requireAuth, limiter, payCheckout);
+  router.post('/checkout/:checkoutId/verify', requireAuth, validateBody(verifySchema), verifyCheckout);
+  router.post('/payments/flutterwave/webhook', flutterwaveWebhook);
   router.get('/orders/mine', requireAuth, myOrders);
 
   return router;

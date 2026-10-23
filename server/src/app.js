@@ -10,12 +10,14 @@ import productRoutes from './routes/product.routes.js';
 import sellerProductRoutes from './routes/sellerProduct.routes.js';
 import { cloudinaryStore } from './services/imageStore.js';
 import { checkoutRoutes } from './routes/checkout.routes.js';
+import { flutterwaveClient } from './services/flutterwave.js';
 import { loadUser } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 
-export function createApp({ authRateLimit, applyRateLimit, checkoutRateLimit, imageStore = cloudinaryStore } = {}) {
+export function createApp({ authRateLimit, applyRateLimit, checkoutRateLimit, imageStore = cloudinaryStore, flutterwave = flutterwaveClient } = {}) {
   const app = express();
   app.locals.imageStore = imageStore;
+  app.locals.flutterwave = flutterwave;
 
   app.disable('x-powered-by');
   // credentials: the browser sends the session cookie to the API.

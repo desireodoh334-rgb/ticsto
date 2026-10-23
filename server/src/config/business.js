@@ -83,6 +83,8 @@ export const business = Object.freeze({
   // How long checkout holds stock while the buyer pays.
   stockReservationMinutes: readNumber('STOCK_RESERVATION_MINUTES', 15, { min: 5, max: 60 }),
 
-  // FX rate is locked when the payout is sent; TICSTO absorbs any difference.
-  fxRiskBearer: 'platform',
+  // The exchange rate is locked on each order at checkout. Buyers pay and
+  // sellers are paid in the same local currency at that rate, so TICSTO
+  // carries no FX risk (decision 6.1). See services/fx.js.
+  fxRateLockedAt: 'checkout',
 });
