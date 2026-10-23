@@ -22,12 +22,18 @@ export const env = Object.freeze({
     CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
     CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
   },
+  // Flutterwave, TEST MODE ONLY (assertPaymentConfig refuses live keys).
+  // The redirect checkout only needs the secret key; the public and
+  // encryption keys are checked if present but not used.
   flutterwave: {
     publicKey: process.env.FLW_PUBLIC_KEY,
     secretKey: process.env.FLW_SECRET_KEY,
     encryptionKey: process.env.FLW_ENCRYPTION_KEY,
     webhookHash: process.env.FLW_WEBHOOK_HASH,
   },
+  // Development/testing only: a fixed NGN-per-US$ rate used instead of
+  // Flutterwave's. Refused in production.
+  fxManualNgnPerUsd: process.env.FX_MANUAL_NGN_PER_USD,
 });
 
 const PLACEHOLDER_SECRET = 'change-me-to-a-long-random-string';
@@ -52,5 +58,21 @@ export function assertEncryptionConfig() {
       'DATA_ENCRYPTION_KEY in server/.env is missing or not a 32-byte base64 key. ' +
         'Generate one with: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'base64\'))"'
     );
+  }
+}
+
+// Called at startup. TICSTO only runs against Flutterwave's test mode for now:
+// any key that isn't a test key stops the server. Missing keys are allowed
+// (payments then answer "not set up yet").
+export function assertPaymentConfig() {
+  const { publicKey, secretKey, encryptionKey } = env.flutterwave;
+  const problems = [];
+  if (secretKey && !secretKey.startsWith('FLWSECK_TEST-')) problems.push('FLW_SECRET_KEY is not a test key (must start with FLWSECK_TEST-)');
+  if (publicKey && !publicKey.startsWith('FLWPUBK_TEST-')) problems.push('FLW_PUBLIC_KEY is not a test key (must start with FLWPUBK_TEST-)');
+  if (encryptionKey && !encryptionKey.startsWith('FLWSECK_TEST')) problems.push('FLW_ENCRYPTION_KEY is not a test key (must start with FLWSECK_TEST)');
+  if (env.fxManualNgnPerUsd && env.isProduction) problems.push('FX_MANUAL_NGN_PER_USD must not be set in production');
+  if (env.fxManualNgnPerUsd && !(Number(env.fxManualNgnPerUsd) > 0)) problems.push('FX_MANUAL_NGN_PER_USD must be a positive number');
+  if (problems.length) {
+    throw new Error(`Refusing to start: ${problems.join('; ')}. TICSTO only uses Flutterwave test mode.`);
   }
 }

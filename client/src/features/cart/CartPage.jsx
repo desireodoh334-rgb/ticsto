@@ -6,7 +6,7 @@ import { api } from '../../api/client.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useCart } from '../../context/CartContext.jsx';
 import { imageUrl } from '../../utils/images.js';
-import { formatUsd } from '../../utils/money.js';
+import { formatMoney, formatRate, formatUsd } from '../../utils/money.js';
 import { productPath } from '../products/ProductCard.jsx';
 import styles from './Cart.module.css';
 
@@ -95,6 +95,15 @@ export function Totals({ quote }) {
       <dd>{formatUsd(quote.shippingCents)}</dd>
       <dt className={styles.grand}>Total</dt>
       <dd className={styles.grand}>{formatUsd(quote.totalCents)}</dd>
+      {quote.charge && (
+        <>
+          <dt>You pay about</dt>
+          <dd>{formatMoney(quote.charge.totalMinor, quote.charge.currency)}</dd>
+          <dd className={`${styles.muted} ${styles.rateNote}`}>
+            At today’s rate, {formatRate(quote.charge.fxRate, quote.charge.currency)}. The rate is fixed when you place the order.
+          </dd>
+        </>
+      )}
     </dl>
   );
 }

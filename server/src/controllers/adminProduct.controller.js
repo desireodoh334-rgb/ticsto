@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { business } from '../config/business.js';
 import { PRODUCT_STATUSES } from '../models/Product.js';
+import { ORDER_FLAG_TYPES } from '../models/Order.js';
 import { Category, Order, Product } from '../models/index.js';
 import { HttpError } from '../utils/HttpError.js';
 
@@ -82,9 +83,10 @@ export async function updateCategory(req, res) {
   res.json({ category: { id: category.id, name: category.name, slug: category.slug, commissionRate: category.commissionRate, isActive: category.isActive } });
 }
 
-// Orders an admin must act on, e.g. paid after the stock sold out.
+// Orders an admin must act on: paid after the stock sold out, or a payment
+// that didn't match the order (wrong amount or currency).
 export async function listFlaggedOrders(_req, res) {
-  const orders = await Order.find({ flags: { $elemMatch: { type: 'refund_needed', resolvedAt: null } } })
+  const orders = await Order.find({ flags: { $elemMatch: { type: { $in: ORDER_FLAG_TYPES }, resolvedAt: null } } })
     .sort({ updatedAt: -1 })
     .limit(200)
     .populate('buyer', 'name email')
@@ -95,6 +97,7 @@ export async function listFlaggedOrders(_req, res) {
       orderNumber: o.orderNumber,
       status: o.status,
       totalCents: o.amounts.totalCents,
+      charge: o.charge && { currency: o.charge.currency, totalMinor: o.charge.totalMinor },
       buyer: o.buyer && { name: o.buyer.name, email: o.buyer.email },
       shop: o.shop && { name: o.shop.name, slug: o.shop.slug },
       flags: o.flags.filter((f) => !f.resolvedAt).map((f) => ({ type: f.type, reason: f.reason, at: f.at })),

@@ -1,4 +1,4 @@
-import { clearDb, sessionCookie, startDb, stopDb } from './helpers.js';
+import { clearDb, fakeFlutterwave, sessionCookie, startDb, stopDb } from './helpers.js';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
@@ -10,7 +10,7 @@ import { commissionCents, commissionRateFor, orderAmounts } from '../src/service
 import { claimStockForPaidOrder, releaseExpiredReservations } from '../src/services/stock.js';
 import { hashPassword } from '../src/utils/password.js';
 
-const app = createApp({ authRateLimit: 1000, checkoutRateLimit: 1000, imageStore: { upload() {}, remove() {} } });
+const app = createApp({ authRateLimit: 1000, checkoutRateLimit: 1000, imageStore: { upload() {}, remove() {} }, flutterwave: fakeFlutterwave() });
 
 const address = { fullName: 'Bola Buyer', phone: '+234 802 000 0000', line1: '5 Allen Avenue', city: 'Ikeja', region: 'Lagos', country: 'NG' };
 
@@ -161,7 +161,7 @@ describe('checkout', () => {
 
     const orders = await Order.find().sort({ 'amounts.totalCents': -1 });
     assert.equal(new Set(orders.map((o) => o.checkoutId)).size, 1);
-    assert.equal(orders[0].payment.txRef, `ticsto-${c.checkoutId}`);
+    assert.equal(orders[0].payment.txRef, `ticsto-${c.checkoutId}-0`);
     assert.equal(orders[0].amounts.commissionCents, 255);
     assert.match(orders[0].orderNumber, /^TIC-\d{6}-[2-9A-Z]{6}$/);
     assert.equal((await Product.findById(p1.id)).stock, 3);

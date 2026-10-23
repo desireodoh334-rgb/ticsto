@@ -1,4 +1,4 @@
-import { assertAuthConfig, assertEncryptionConfig, env } from './config/env.js';
+import { assertAuthConfig, assertEncryptionConfig, assertPaymentConfig, env } from './config/env.js';
 import './config/business.js'; // validates business settings (e.g. SELLER_COUNTRIES) at startup
 import { connectDB, disconnectDB } from './config/db.js';
 import { createApp } from './app.js';
@@ -7,6 +7,14 @@ import { missingCloudinaryVars } from './services/imageStore.js';
 
 assertAuthConfig();
 assertEncryptionConfig();
+assertPaymentConfig(); // refuses live Flutterwave keys
+
+if (!env.flutterwave.secretKey) {
+  console.warn('[payments] FLW_SECRET_KEY not set in server/.env: payments and NGN rates are unavailable until it is (test key only).');
+}
+if (!env.flutterwave.webhookHash) {
+  console.warn('[payments] FLW_WEBHOOK_HASH not set: Flutterwave webhooks will be rejected.');
+}
 
 const missingImageVars = missingCloudinaryVars();
 if (missingImageVars.length) {

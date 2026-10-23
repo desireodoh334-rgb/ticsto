@@ -20,6 +20,10 @@ Status: ⏳ waiting on you · ✅ done · 💤 not needed yet
 | 7.1 | Text for the footer pages, from the client. Paste each into its file; until then the page shows "We're preparing this page." **About**, **Contact** (support email, phone/WhatsApp, address, hours), **FAQ**, **Returns** (what can be returned, time limits, who pays return shipping, refunds). | — | `client/src/content/pages/about.md`, `contact.md`, `faq.md`, `returns.md` | ⏳ |
 | 7.2 | **Terms of use: pending legal review.** Only paste text a lawyer has approved. | — | `client/src/content/pages/terms.md` | ⏳ pending legal review |
 | 7.3 | **Privacy policy: pending legal review.** Only paste text a lawyer has approved. It should cover the seller ID documents and payout details TICSTO stores. | — | `client/src/content/pages/privacy.md` | ⏳ pending legal review |
+| 6.1 | Flutterwave **test mode** secret key (Dashboard → Settings → API Keys, test mode on; starts with `FLWSECK_TEST-`). This is the only key the redirect checkout needs. The server refuses to start with a live key. `FLW_PUBLIC_KEY` and `FLW_ENCRYPTION_KEY` are optional (test keys only if set). | `FLW_SECRET_KEY` | `server/.env` | ⏳ you're setting up |
+| 6.2 | `VITE_FLW_PUBLIC_KEY` is **not needed**: the redirect flow never loads Flutterwave in the browser. Leave it empty. | — | — | ✅ not needed |
+| 6.3 | Webhook secret hash: a long random phrase you choose. Enter the same phrase in the Flutterwave dashboard (Settings → Webhooks → Secret hash). The webhook URL itself is set at deployment (step 11), since Flutterwave can't reach localhost. | `FLW_WEBHOOK_HASH` | `server/.env` | ⏳ |
+| 6.4 | Optional, local development only: a fixed exchange rate to use when no Flutterwave key is set, e.g. `1500`. Refused in production. | `FX_MANUAL_NGN_PER_USD` | `server/.env` | 💤 optional |
 | 4.6 | After pulling step 4, add the categories once: `npm run seed:categories` in `server/`. | — | your terminal | ⏳ |
 
 ## Later steps
@@ -27,10 +31,6 @@ Status: ⏳ waiting on you · ✅ done · 💤 not needed yet
 | # | Item | Variable | Where | Status |
 |---|---|---|---|---|
 | 2.5 | Email provider (e.g. Resend, Brevo, SendGrid) for email verification and password reset. Deferred; not needed until we add those. | `EMAIL_API_KEY`, `EMAIL_FROM` | `server/.env` | 💤 |
-| 6.0 | Decision before step 6: are buyers charged in US$ or in their local currency (e.g. NGN)? | — | answer in chat | ⏳ before step 6 |
-| 6.1 | Flutterwave account, **test mode** keys only (Dashboard → Settings → API Keys, with test mode on) | `FLW_PUBLIC_KEY`, `FLW_SECRET_KEY`, `FLW_ENCRYPTION_KEY` | `server/.env` | 💤 |
-| 6.2 | Flutterwave test public key for the browser checkout | `VITE_FLW_PUBLIC_KEY` | `client/.env` | 💤 |
-| 6.3 | Webhook secret hash you choose and enter in the Flutterwave dashboard webhook settings | `FLW_WEBHOOK_HASH` | `server/.env` | 💤 |
 
 ## Assets
 
@@ -68,6 +68,12 @@ Approved by you on 2026-10-13. Ask before changing any of these.
 | 5.4 | Domestic only for v1, as a setting: `ALLOW_CROSS_BORDER=false`. (2026-10-16) |
 | 5.5 | Stock is reserved for 15 minutes during payment (`STOCK_RESERVATION_MINUTES`). If payment succeeds after the stock sold out anyway, the order is flagged for refund, shown at Admin > Orders and logged. (2026-10-16) |
 | 5.6 | Prices shown in US$ only for now; the local-currency estimate comes with Flutterwave rates in step 6. (2026-10-16) |
+| 6.1 | Nigerian buyers are charged in NGN. The exchange rate (from Flutterwave's rates API) is locked at checkout and stored on each order; the seller is paid at that same locked rate, not a payout-time rate, so TICSTO carries no FX risk. *(Replaces the earlier plan of a payout-time rate with TICSTO absorbing FX differences.)* If no rate under 60 minutes old is available, checkout is refused with a clear message. (2026-10-23) |
+| 6.2 | `PROCESSOR_FEE_PAYER=platform`: TICSTO pays the Flutterwave fee (a config switch). (2026-10-23) |
+| 6.3 | Payment methods: card, bank transfer and USSD. (2026-10-23) |
+| 6.4 | Flutterwave redirect (hosted page) flow. (2026-10-23) |
+| 6.5 | Every payment is verified server-side with Flutterwave before an order is marked paid; the redirect is never trusted alone. A webhook (with the secret hash) does the same check. Test mode only until you say otherwise. (2026-10-23) |
+| 6.6 | Refunds are manual for now (Flutterwave dashboard). (2026-10-23) |
 | 4.2 | Changing an approved product's title, description, images or category sends it back to the approval queue; price and stock changes don't. |
 | 4.3 | Product photos: up to 8 images, 5 MB each, JPEG/PNG/WebP. |
 | 4.4 | Search uses MongoDB's built-in text search for now. |

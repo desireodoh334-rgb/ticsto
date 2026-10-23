@@ -13,8 +13,9 @@ const payoutSchema = new mongoose.Schema(
     // What the seller is owed, in USD (= order.amounts.sellerNetCents)
     amountUsdCents: cents({ required: true }),
 
-    // What is actually sent, in the seller's currency. The FX rate is locked
-    // when the transfer is initiated; TICSTO absorbs any difference.
+    // What is actually sent, in the seller's currency: the order's
+    // charge.sellerNetMinor, at the exchange rate locked at checkout (copied
+    // from order.charge). Not re-converted at payout time (decision 6.1).
     currency: currencyCode({ required: true }),
     fxRate: { type: Number, min: 0 },
     fxLockedAt: Date,
