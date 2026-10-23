@@ -372,6 +372,70 @@ describe('verifying a payment', () => {
     assert.ok(orders.every((o) => o.statusHistory.filter((h) => h.status === 'paid').length === 1));
   });
 
+  test('once paid, checking again answers "paid" without asking Flutterwave, and changes nothing', async () => {
+    const { cookie, checkout, p1 } = await placedCheckout();
+    const tx = successfulTx(checkout);
+    const url = `/api/checkout/${checkout.checkoutId}/verify`;
+    await request(app).post(url).set('Cookie', cookie).send({ transactionId: tx.id });
+    const before = await Order.find({ checkoutId: checkout.checkoutId }).lean();
+    const stock = (await Product.findById(p1.id)).stock;
+
+    // Flutterwave unreachable now: the repeat check must still say "paid".
+    const realVerify = flw.verifyTransaction;
+    flw.verifyTransaction = async () => {
+      throw Object.assign(new Error('network down'), { status: 502 });
+    };
+    try {
+      for (let i = 0; i < 3; i++) {
+        const res = await request(app).post(url).set('Cookie', cookie).send({ transactionId: tx.id });
+        assert.equal(res.status, 200);
+        assert.equal(res.body.result, 'paid');
+        assert.equal(res.body.checkout.status, 'paid');
+      }
+    } finally {
+      flw.verifyTransaction = realVerify;
+    }
+    const after = await Order.find({ checkoutId: checkout.checkoutId }).lean();
+    assert.deepEqual(after.map((o) => [o.statusHistory.length, o.payment.paidAt.getTime(), o.charge.processorFeeMinor]), before.map((o) => [o.statusHistory.length, o.payment.paidAt.getTime(), o.charge.processorFeeMinor]));
+    assert.equal((await Product.findById(p1.id)).stock, stock, 'stock taken once');
+  });
+
+  test('a network failure before the payment is confirmed is a temporary error, not "failed"', async () => {
+    const { cookie, checkout } = await placedCheckout();
+    const realVerify = flw.verifyTransaction;
+    flw.verifyTransaction = async () => {
+      throw Object.assign(new Error('network down'), { status: 502 });
+    };
+    try {
+      const res = await request(app).post(`/api/checkout/${checkout.checkoutId}/verify`).set('Cookie', cookie).send({ transactionId: 5 });
+      assert.ok(res.status >= 500, 'the page retries on 5xx');
+    } finally {
+      flw.verifyTransaction = realVerify;
+    }
+    assert.equal(await Order.countDocuments({ status: 'paid' }), 0);
+    assert.equal(await Order.countDocuments({ status: 'pending_payment' }), 2, 'still waiting, nothing cancelled');
+  });
+
+  test('the same payment via webhook after paying changes nothing; a second, different payment is flagged for refund once', async () => {
+    const { cookie, checkout } = await placedCheckout();
+    const tx = successfulTx(checkout);
+    await request(app).post(`/api/checkout/${checkout.checkoutId}/verify`).set('Cookie', cookie).send({ transactionId: tx.id });
+    const hook = (id) => request(app).post('/api/payments/flutterwave/webhook').set('verif-hash', 'test-webhook-hash').send({ event: 'charge.completed', data: { id } });
+    await hook(tx.id);
+    assert.equal(await Order.countDocuments({ 'flags.0': { $exists: true } }), 0);
+
+    const second = successfulTx(checkout, { id: 4242, tx_ref: `ticsto-${checkout.checkoutId}-2` });
+    const warn = console.warn;
+    console.warn = () => {};
+    await hook(second.id);
+    await hook(second.id);
+    console.warn = warn;
+    const flagged = await Order.find({ 'flags.type': 'refund_needed' });
+    assert.equal(flagged.length, 1, 'one refund for the one extra payment');
+    assert.equal(flagged[0].flags.length, 1);
+    assert.match(flagged[0].flags[0].reason, /Paid twice: Flutterwave transaction 4242/);
+  });
+
   test('a failed or pending payment marks nothing paid', async () => {
     const { cookie, checkout } = await placedCheckout();
     for (const status of ['failed', 'pending']) {
