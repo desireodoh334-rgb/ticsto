@@ -24,7 +24,7 @@ function useCountdown(until) {
 const RESULTS = {
   paid: { variant: 'success', title: 'Payment received. Thank you!', text: 'The sellers have been told to get your order ready.' },
   failed: { variant: 'error', title: 'The payment didn’t go through.', text: 'No money was taken. You can try again while your items are held.' },
-  pending: { variant: 'warning', title: 'Your payment is still being processed.', text: 'This can take a few minutes for bank transfer and USSD. Refresh this page to check again.' },
+  pending: { variant: 'warning', title: 'Your payment is still being processed.', text: 'This can take a few minutes for bank transfer and USSD. Check again in a moment.' },
   mismatch: { variant: 'warning', title: 'We couldn’t match your payment to this order.', text: 'Your order isn’t marked as paid yet. Our team has been alerted and will contact you.' },
   cancelled: { variant: 'warning', title: 'You didn’t finish paying.', text: 'No money was taken. You can try again while your items are held.' },
 };
@@ -35,6 +35,8 @@ export default function CheckoutStatusPage() {
   const [state, setState] = useState({ loading: true });
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
+  // Kept after a "pending" answer so the buyer can ask the server to check again.
+  const [pendingTx, setPendingTx] = useState(null);
   const checkout = state.checkout;
   const countdown = useCountdown(checkout?.status === 'awaiting_payment' ? checkout.expiresAt : null);
   const returned = useRef({ status: params.get('status'), transactionId: params.get('transaction_id') });
@@ -47,6 +49,7 @@ export default function CheckoutStatusPage() {
       // Back from Flutterwave: ask the server to verify. The status in the URL is never trusted.
       request = api(`${path}/verify`, { method: 'POST', body: { transactionId } }).then((d) => {
         setResult(d.result);
+        setPendingTx(d.result === 'pending' ? transactionId : null);
         return d;
       });
     } else {
@@ -57,6 +60,20 @@ export default function CheckoutStatusPage() {
     request.then((d) => setState({ checkout: d.checkout })).catch((err) => setState({ error: err.message }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkoutId]);
+
+  async function checkAgain() {
+    setBusy(true);
+    try {
+      const d = await api(`/checkout/${encodeURIComponent(checkoutId)}/verify`, { method: 'POST', body: { transactionId: pendingTx } });
+      setResult(d.result);
+      if (d.result !== 'pending') setPendingTx(null);
+      setState({ checkout: d.checkout });
+    } catch (err) {
+      setState((s) => ({ ...s, error: err.message }));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function pay() {
     setBusy(true);
@@ -92,6 +109,11 @@ export default function CheckoutStatusPage() {
         {result && RESULTS[result] && (
           <Alert variant={RESULTS[result].variant} title={RESULTS[result].title}>
             <p>{RESULTS[result].text}</p>
+            {pendingTx && (
+              <button type="button" className="btn btn-secondary" disabled={busy} onClick={checkAgain}>
+                Check again
+              </button>
+            )}
           </Alert>
         )}
         {state.error && <Alert variant="error" title={state.error} />}

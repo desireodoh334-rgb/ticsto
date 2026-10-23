@@ -77,8 +77,8 @@ describe('test mode only', () => {
     }
   };
 
-  test('live keys stop the server', async () => {
-    assert.throws(await load({ FLW_SECRET_KEY: 'FLWSECK-abc123-X' }, 'live-secret'), /FLW_SECRET_KEY is not a test key/);
+  test('live keys stop the server, without printing the key', async () => {
+    assert.throws(await load({ FLW_SECRET_KEY: 'FLWSECK-abc123-X' }, 'live-secret'), (err) => /FLW_SECRET_KEY is not a test key/.test(err.message) && !err.message.includes('abc123'));
     assert.throws(await load({ FLW_PUBLIC_KEY: 'FLWPUBK-abc123-X' }, 'live-public'), /FLW_PUBLIC_KEY is not a test key/);
     assert.throws(await load({ FLW_ENCRYPTION_KEY: 'abcdef123456' }, 'live-enc'), /FLW_ENCRYPTION_KEY/);
   });

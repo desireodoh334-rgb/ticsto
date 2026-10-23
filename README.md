@@ -164,6 +164,7 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 - **Late payments**: if the 15 minutes ran out first, the stock is taken again; if it sold out meanwhile, the order is flagged `refund_needed` (see stock reservation).
 - **Flutterwave fee**: `PROCESSOR_FEE_PAYER=platform`. The fee reported by Flutterwave is stored per order (`charge.processorFeeMinor`) and comes out of TICSTO's commission, not the seller's net.
 - **Refunds** are manual for now, in the Flutterwave dashboard.
+- **Trying it locally**: set the test keys, place an order, press **Pay now** and use a Flutterwave test card (listed in Flutterwave's docs under "Testing helpers"). The webhook can't reach `localhost`, so locally the return page does the verification; after a "still processing" answer, **Check again** asks Flutterwave once more.
 
 ## Client pages
 
