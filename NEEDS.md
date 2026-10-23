@@ -24,6 +24,7 @@ Status: ⏳ waiting on you · ✅ done · 💤 not needed yet
 | 6.2 | `VITE_FLW_PUBLIC_KEY` is **not needed**: the redirect flow never loads Flutterwave in the browser. Leave it empty. | — | — | ✅ not needed |
 | 6.3 | Webhook secret hash: a long random phrase you choose. Enter the same phrase in the Flutterwave dashboard (Settings → Webhooks → Secret hash). The webhook URL itself is set at deployment (step 11), since Flutterwave can't reach localhost. | `FLW_WEBHOOK_HASH` | `server/.env` | ⏳ |
 | 6.4 | Optional, local development only: a fixed exchange rate to use when no Flutterwave key is set, e.g. `1500`. Refused in production. | `FX_MANUAL_NGN_PER_USD` | `server/.env` | 💤 optional |
+| 6.5 | **Before live mode:** choose a dedicated exchange-rate source. Flutterwave's transfer-rates endpoint fails on your test account ("Unable to complete request. Please contact admin") and Flutterwave says it isn't meant for FX. Ask Flutterwave support whether it's enabled for your account in test and live mode. Recommendation: Flutterwave's rate as the main source (it's what you'd actually pay out at) once support enables it, plus a second provider (e.g. Open Exchange Rates or a CBN/NAFEM feed) cross-checked within ±3%; if both fail, the last rate is used for up to 60 minutes, then checkout pauses. Not built yet. | (later, e.g. `FX_BACKUP_API_KEY`) | `server/.env` | ⏳ before live mode |
 | 4.6 | After pulling step 4, add the categories once: `npm run seed:categories` in `server/`. | — | your terminal | ⏳ |
 
 ## Later steps
@@ -73,6 +74,7 @@ Approved by you on 2026-10-13. Ask before changing any of these.
 | 6.3 | Payment methods: card, bank transfer and USSD. (2026-10-23) |
 | 6.4 | Flutterwave redirect (hosted page) flow. (2026-10-23) |
 | 6.5 | Every payment is verified server-side with Flutterwave before an order is marked paid; the redirect is never trusted alone. A webhook (with the secret hash) does the same check. Test mode only until you say otherwise. (2026-10-23) |
+| 6.7 | Test mode only: if Flutterwave's rate lookup fails and every Flutterwave key is a test key, a fixed fallback rate (`TEST_FALLBACK_NGN_RATE`, default 1500) is used, recorded on the order and shown as "TEST RATE". It never applies with live keys. (2026-10-23) |
 | 6.6 | Refunds are manual for now (Flutterwave dashboard). (2026-10-23) |
 | 4.2 | Changing an approved product's title, description, images or category sends it back to the approval queue; price and stock changes don't. |
 | 4.3 | Product photos: up to 8 images, 5 MB each, JPEG/PNG/WebP. |

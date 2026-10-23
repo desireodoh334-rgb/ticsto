@@ -34,7 +34,21 @@ export const env = Object.freeze({
   // Development/testing only: a fixed NGN-per-US$ rate used instead of
   // Flutterwave's. Refused in production.
   fxManualNgnPerUsd: process.env.FX_MANUAL_NGN_PER_USD,
+  // TEST MODE ONLY: NGN per US$1 used when Flutterwave's rate lookup fails and
+  // every Flutterwave key is a test key (see allFlutterwaveKeysAreTest).
+  testFallbackNgnRate: Number(process.env.TEST_FALLBACK_NGN_RATE || 1500),
 });
+
+const TEST_PREFIXES = { secretKey: 'FLWSECK_TEST-', publicKey: 'FLWPUBK_TEST-', encryptionKey: 'FLWSECK_TEST' };
+
+// True only when all three Flutterwave keys are set and every one is a test
+// key. Gates the test-mode fallback rate, so it can never apply with a live key.
+export function allFlutterwaveKeysAreTest() {
+  return Object.entries(TEST_PREFIXES).every(([name, prefix]) => {
+    const key = env.flutterwave[name];
+    return typeof key === 'string' && key.startsWith(prefix);
+  });
+}
 
 const PLACEHOLDER_SECRET = 'change-me-to-a-long-random-string';
 
@@ -72,6 +86,7 @@ export function assertPaymentConfig() {
   if (encryptionKey && !encryptionKey.startsWith('FLWSECK_TEST')) problems.push('FLW_ENCRYPTION_KEY is not a test key (must start with FLWSECK_TEST)');
   if (env.fxManualNgnPerUsd && env.isProduction) problems.push('FX_MANUAL_NGN_PER_USD must not be set in production');
   if (env.fxManualNgnPerUsd && !(Number(env.fxManualNgnPerUsd) > 0)) problems.push('FX_MANUAL_NGN_PER_USD must be a positive number');
+  if (!(env.testFallbackNgnRate >= 100 && env.testFallbackNgnRate <= 100_000)) problems.push('TEST_FALLBACK_NGN_RATE must be a number between 100 and 100000 (NGN per US$1)');
   if (problems.length) {
     throw new Error(`Refusing to start: ${problems.join('; ')}. TICSTO only uses Flutterwave test mode.`);
   }

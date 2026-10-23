@@ -155,6 +155,11 @@ export default function CheckoutStatusPage() {
                     <span>{formatMoney(checkout.charge.totalMinor, checkout.charge.currency)}</span>
                   </p>
                   <p className={`${styles.muted} ${styles.subtle}`}>Rate fixed when you ordered: {formatRate(checkout.charge.fxRate, checkout.charge.currency)}.</p>
+                  {checkout.charge.testRate && (
+                    <Alert variant="warning" title="TEST RATE">
+                      <p>This order uses a fixed test-mode exchange rate because Flutterwave’s rate wasn’t available. This only happens in test mode.</p>
+                    </Alert>
+                  )}
                 </>
               )}
               {checkout.status === 'awaiting_payment' && !expired && (
