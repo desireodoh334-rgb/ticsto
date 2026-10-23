@@ -9,6 +9,7 @@ import {
   rejectProduct,
   updateCategory,
 } from '../controllers/adminProduct.controller.js';
+import { getOrderForAdmin, listAllOrders } from '../controllers/order.controller.js';
 import { requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { rejectSchema } from '../validators/shop.schemas.js';
@@ -30,7 +31,9 @@ router.get('/products/:id', getProductForReview);
 router.post('/products/:id/approve', approveProduct);
 router.post('/products/:id/reject', validateBody(rejectSchema), rejectProduct);
 
+router.get('/orders', listAllOrders);
 router.get('/orders/flagged', listFlaggedOrders);
+router.get('/orders/:id', getOrderForAdmin);
 
 router.get('/categories', listAllCategories);
 router.patch('/categories/:id', validateBody(categoryUpdateSchema), updateCategory);

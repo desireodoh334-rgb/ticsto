@@ -1,3 +1,4 @@
+import { DISPUTE_REASONS } from '../models/Dispute.js';
 import { z } from 'zod';
 import { COUNTRY_CODES } from '../utils/countries.js';
 import { MAX_LINES, MAX_QTY } from '../services/cart.js';
@@ -47,4 +48,15 @@ export const checkoutSchema = z.object({
 // Flutterwave's transaction id from the redirect (?transaction_id=…)
 export const verifySchema = z.object({
   transactionId: z.union([z.string(), z.number()]).transform(String).pipe(z.string().regex(/^\d{1,20}$/, 'Invalid transaction.')),
+});
+
+// Seller marks an order shipped; the note is optional (courier, tracking number…).
+export const shipSchema = z.object({
+  note: z.string().trim().max(300, 'Keep the note under 300 characters.').optional().transform((v) => v || undefined),
+});
+
+// Buyer reports a problem with an order (freezes escrow).
+export const disputeSchema = z.object({
+  reason: z.enum(DISPUTE_REASONS, { error: 'Choose what went wrong.' }),
+  description: z.string().trim().min(10, 'Tell us a little more (at least 10 characters).').max(2000, 'Keep it under 2000 characters.'),
 });

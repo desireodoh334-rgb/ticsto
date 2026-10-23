@@ -15,6 +15,7 @@ import ShopPage from '../features/shops/ShopPage.jsx';
 import ProductsPage from '../features/products/ProductsPage.jsx';
 import ProductPage from '../features/products/ProductPage.jsx';
 import SellerProductsPage from '../features/seller/SellerProductsPage.jsx';
+import SellerOrdersPage from '../features/seller/SellerOrdersPage.jsx';
 import ProductEditorPage from '../features/seller/ProductEditorPage.jsx';
 import AdminProductsPage from '../features/admin/AdminProductsPage.jsx';
 import AdminProductDetailPage from '../features/admin/AdminProductDetailPage.jsx';
@@ -71,7 +72,7 @@ export default function AppRoutes() {
               <Route path="products" element={<SellerProductsPage />} />
               <Route path="products/new" element={<ProductEditorPage />} />
               <Route path="products/:id" element={<ProductEditorPage />} />
-              <Route path="orders" element={<AreaShell title="Orders" step={7} />} />
+              <Route path="orders" element={<SellerOrdersPage />} />
               <Route path="payouts" element={<AreaShell title="Payouts" step={8} />} />
             </Route>
           </Route>

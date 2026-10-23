@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
 import Alert from '../../components/Alert.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import { api } from '../../api/client.js';
-import { formatMoney, formatUsd } from '../../utils/money.js';
+import { formatDate, formatMoney, formatUsd } from '../../utils/money.js';
 import styles from './Admin.module.css';
 
-// For now: orders that need an admin, e.g. a payment that arrived after the
-// held stock sold out. The full order list comes in step 7.
+// Orders that need an admin (refund needed, payment mismatch), then every
+// order with filters, and one order's history and ledger.
 export default function AdminOrdersPage() {
   const [state, setState] = useState({ loading: true });
   useEffect(() => {
@@ -65,7 +66,288 @@ export default function AdminOrdersPage() {
           </div>
         </>
       )}
-      <p className={styles.muted}>The full order list comes in roadmap step 7.</p>
+      <AllOrders />
     </>
+  );
+}
+
+const STATUS_OPTIONS = [
+  ['', 'Any status'],
+  ['pending_payment', 'Awaiting payment'],
+  ['paid', 'Paid'],
+  ['shipped', 'Shipped'],
+  ['completed', 'Completed'],
+  ['disputed', 'Problem reported'],
+  ['cancelled', 'Cancelled'],
+  ['refunded', 'Refunded'],
+];
+const ESCROW_OPTIONS = [
+  ['', 'Any escrow'],
+  ['pending', 'Not paid yet'],
+  ['held', 'Held'],
+  ['frozen', 'Frozen (dispute)'],
+  ['released', 'Released'],
+  ['refunded', 'Refunded'],
+];
+const ESCROW_LABELS = Object.fromEntries(ESCROW_OPTIONS);
+const FILTER_KEYS = ['status', 'escrow', 'q', 'from', 'to', 'flagged', 'page'];
+
+const money = (o) => (o.charge && o.charge.currency !== 'USD' ? formatMoney(o.charge.totalMinor, o.charge.currency) : formatUsd(o.totalCents));
+
+function AllOrders() {
+  const [params, setParams] = useSearchParams();
+  const filters = Object.fromEntries(FILTER_KEYS.map((k) => [k, params.get(k) ?? '']));
+  const query = new URLSearchParams(Object.entries(filters).filter(([, v]) => v)).toString();
+  const [draft, setDraft] = useState(filters);
+  const [state, setState] = useState({ loading: true });
+  const [open, setOpen] = useState(null);
+
+  useEffect(() => {
+    setState((s) => ({ ...s, loading: true }));
+    api(`/admin/orders${query ? `?${query}` : ''}`)
+      .then((d) => setState(d))
+      .catch((err) => setState({ error: err.message }));
+  }, [query]);
+
+  const apply = (next) => setParams(Object.fromEntries(Object.entries(next).filter(([k, v]) => v && FILTER_KEYS.includes(k))));
+  const set = (k) => (e) => setDraft({ ...draft, [k]: e.target.type === 'checkbox' ? (e.target.checked ? '1' : '') : e.target.value });
+  const pages = state.total ? Math.ceil(state.total / state.pageSize) : 1;
+  const page = state.page ?? 1;
+
+  return (
+    <section aria-labelledby="all-orders">
+      <h2 id="all-orders">All orders</h2>
+      <form
+        className={styles.filters}
+        onSubmit={(e) => {
+          e.preventDefault();
+          apply({ ...draft, page: '' });
+        }}
+      >
+        <label>
+          Search
+          <input type="search" placeholder="Order number, buyer email or shop" value={draft.q} onChange={set('q')} />
+        </label>
+        <label>
+          Status
+          <select value={draft.status} onChange={set('status')}>
+            {STATUS_OPTIONS.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Escrow
+          <select value={draft.escrow} onChange={set('escrow')}>
+            {ESCROW_OPTIONS.map(([v, l]) => (
+              <option key={v} value={v}>
+                {l}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          From
+          <input type="date" value={draft.from} onChange={set('from')} />
+        </label>
+        <label>
+          To
+          <input type="date" value={draft.to} onChange={set('to')} />
+        </label>
+        <label className={styles.checkbox}>
+          <input type="checkbox" checked={draft.flagged === '1'} onChange={set('flagged')} />
+          Needs attention only
+        </label>
+        <div className={styles.filterButtons}>
+          <button type="submit" className="btn btn-primary">
+            Apply
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              setDraft(Object.fromEntries(FILTER_KEYS.map((k) => [k, ''])));
+              apply({});
+            }}
+          >
+            Clear
+          </button>
+        </div>
+      </form>
+
+      {state.loading && <p role="status">Loading…</p>}
+      {state.error && <Alert variant="error" title={state.error} />}
+      {state.orders?.length === 0 && <p className={styles.empty}>No orders match these filters.</p>}
+      {state.orders?.length > 0 && (
+        <>
+          <p className={styles.muted} role="status">
+            {state.total} order{state.total === 1 ? '' : 's'}
+            {pages > 1 && ` · page ${page} of ${pages}`}
+          </p>
+          <div className={styles.tableWrap}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th scope="col">Order</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Buyer</th>
+                  <th scope="col">Shop</th>
+                  <th scope="col">Total</th>
+                  <th scope="col">Escrow</th>
+                  <th scope="col">
+                    <span className="visually-hidden">Details</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {state.orders.map((o) => (
+                  <OrderRow key={o.id} order={o} open={open === o.id} onToggle={() => setOpen(open === o.id ? null : o.id)} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {pages > 1 && (
+            <div className={styles.filterButtons}>
+              <button type="button" className="btn btn-secondary" disabled={page <= 1} onClick={() => apply({ ...filters, page: String(page - 1) })}>
+                Previous
+              </button>
+              <button type="button" className="btn btn-secondary" disabled={page >= pages} onClick={() => apply({ ...filters, page: String(page + 1) })}>
+                Next
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function escrowCell(o) {
+  const label = ESCROW_LABELS[o.escrow.status] ?? o.escrow.status;
+  if (o.escrow.status === 'held' && o.escrow.autoReleaseAt) return `${label}, releases ${formatDate(o.escrow.autoReleaseAt)}`;
+  if (o.escrow.status === 'released') return `${label} ${formatDate(o.escrow.releasedAt)}${o.escrow.releaseReason === 'buyer_confirmed' ? ' (buyer confirmed)' : o.escrow.releaseReason === 'auto' ? ' (automatic)' : ''}`;
+  return label;
+}
+
+function OrderRow({ order: o, open, onToggle }) {
+  return (
+    <>
+      <tr>
+        <td>
+          {o.orderNumber} <StatusBadge status={o.status} />
+          {o.flags.length > 0 && <span className={styles.muted}> · needs attention</span>}
+        </td>
+        <td>{formatDate(o.createdAt)}</td>
+        <td>
+          {o.buyer?.name}
+          <br />
+          <span className={styles.muted}>{o.buyer?.email}</span>
+        </td>
+        <td>{o.shop?.name}</td>
+        <td>
+          {money(o)}
+          {o.charge?.testRate && <span className={styles.muted}> (TEST RATE)</span>}
+        </td>
+        <td>{escrowCell(o)}</td>
+        <td>
+          <button type="button" className="btn btn-secondary" aria-expanded={open} onClick={onToggle}>
+            {open ? 'Hide' : 'Details'}
+          </button>
+        </td>
+      </tr>
+      {open && (
+        <tr>
+          <td colSpan={7}>
+            <OrderDetail id={o.id} />
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}
+
+const ACCOUNT_LABELS = {
+  buyer_payments: 'Buyer payments (Flutterwave balance)',
+  escrow: 'Escrow',
+  seller_payable: 'Owed to seller',
+  platform_revenue: 'TICSTO commission',
+  processor_fees: 'Flutterwave fees',
+};
+
+function OrderDetail({ id }) {
+  const [state, setState] = useState({ loading: true });
+  useEffect(() => {
+    api(`/admin/orders/${id}`)
+      .then((d) => setState(d))
+      .catch((err) => setState({ error: err.message }));
+  }, [id]);
+  if (state.loading) return <p role="status">Loading…</p>;
+  if (state.error) return <Alert variant="error" title={state.error} />;
+  const { order, ledger } = state;
+  const c = order.charge;
+  return (
+    <div className={styles.orderDetail}>
+      <dl className={styles.details}>
+        <dt>Charged</dt>
+        <dd>
+          {formatMoney(c.totalMinor, c.currency)} at {c.fxRate} {c.currency} per US$1{c.testRate && ' (TEST RATE)'}
+        </dd>
+        <dt>Commission</dt>
+        <dd>{formatMoney(c.commissionMinor, c.currency)}</dd>
+        <dt>Seller receives</dt>
+        <dd>{formatMoney(c.sellerNetMinor, c.currency)}</dd>
+        <dt>Flutterwave fee</dt>
+        <dd>
+          {formatMoney(order.payment.processorFeeMinor, c.currency)} (paid by TICSTO)
+        </dd>
+        {order.payment.flwTransactionId && (
+          <>
+            <dt>Flutterwave transaction</dt>
+            <dd>{order.payment.flwTransactionId}</dd>
+          </>
+        )}
+        {order.trackingNote && (
+          <>
+            <dt>Tracking note</dt>
+            <dd>{order.trackingNote}</dd>
+          </>
+        )}
+      </dl>
+      <h3>History</h3>
+      <ul>
+        {order.statusHistory.map((h, i) => (
+          <li key={i}>
+            {formatDate(h.at)} {new Date(h.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}: <StatusBadge status={h.status} /> {h.note}
+          </li>
+        ))}
+      </ul>
+      <h3>Ledger</h3>
+      {ledger.length === 0 ? (
+        <p className={styles.muted}>No money has moved for this order.</p>
+      ) : (
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th scope="col">Movement</th>
+              <th scope="col">Account</th>
+              <th scope="col">Debit</th>
+              <th scope="col">Credit</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ledger.map((e) => (
+              <tr key={e.id}>
+                <td>{e.description}</td>
+                <td>{ACCOUNT_LABELS[e.account] ?? e.account}</td>
+                <td>{e.direction === 'debit' ? formatMoney(e.amountMinor, e.currency) : ''}</td>
+                <td>{e.direction === 'credit' ? formatMoney(e.amountMinor, e.currency) : ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
   );
 }

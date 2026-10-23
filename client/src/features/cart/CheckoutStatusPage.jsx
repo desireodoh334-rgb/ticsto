@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import Alert from '../../components/Alert.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import Container from '../../components/layout/Container.jsx';
+import OrderActions from '../buyer/OrderActions.jsx';
 import { api } from '../../api/client.js';
 import { formatMoney, formatRate, formatUsd } from '../../utils/money.js';
 import styles from './Cart.module.css';
@@ -23,7 +24,7 @@ function useCountdown(until) {
 // What the buyer sees after coming back from Flutterwave. The order is only
 // "paid" once the server has checked the payment with Flutterwave itself.
 const RESULTS = {
-  paid: { variant: 'success', title: 'Payment received. Thank you!', text: 'The sellers have been told to get your order ready.' },
+  paid: { variant: 'success', title: 'Payment received. Thank you!', text: 'Your order is now with the seller, who will ship it. TICSTO holds your payment until it’s delivered.' },
   failed: { variant: 'error', title: 'The payment didn’t go through.', text: 'No money was taken. You can try again while your items are held.' },
   pending: { variant: 'warning', title: 'Your payment is still being processed.', text: 'This can take a few minutes for bank transfer and USSD. Check again in a moment.' },
   mismatch: { variant: 'warning', title: 'We couldn’t match your payment to this order.', text: 'Your order isn’t marked as paid yet. Our team has been alerted and will contact you.' },
@@ -95,6 +96,8 @@ export default function CheckoutStatusPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkoutId]);
 
+  const replaceOrder = (order) => setState((s) => ({ ...s, checkout: { ...s.checkout, orders: s.checkout.orders.map((o) => (o.id === order.id ? order : o)) } }));
+
   async function pay() {
     setBusy(true);
     try {
@@ -161,6 +164,7 @@ export default function CheckoutStatusPage() {
                       <span>{o.shippingCents === 0 ? 'Free' : formatUsd(o.shippingCents)}</span>
                     </li>
                   </ul>
+                  <OrderActions order={o} onChange={replaceOrder} />
                 </section>
               ))}
             </div>

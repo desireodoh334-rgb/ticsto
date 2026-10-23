@@ -93,6 +93,7 @@ const escrowSchema = new mongoose.Schema(
     heldAt: Date,
     // Set when the seller marks the order shipped: shippedAt + ESCROW_DAYS
     autoReleaseAt: Date,
+    frozenAt: Date, // a dispute was opened; nothing is released until it's resolved (step 9)
     releasedAt: Date,
     releaseReason: { type: String, enum: ESCROW_RELEASE_REASONS },
   },
@@ -156,6 +157,8 @@ const orderSchema = new mongoose.Schema(
       carrier: String,
       trackingNumber: String,
       url: String,
+      // Optional free text from the seller when marking shipped (courier, tracking number…)
+      note: { type: String, trim: true, maxlength: 300 },
     },
 
     payment: { type: paymentSchema, required: true },

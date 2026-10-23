@@ -8,6 +8,7 @@ import { shopRoutes } from './routes/shop.routes.js';
 import adminRoutes from './routes/admin.routes.js';
 import productRoutes from './routes/product.routes.js';
 import sellerProductRoutes from './routes/sellerProduct.routes.js';
+import sellerOrderRoutes from './routes/sellerOrder.routes.js';
 import { cloudinaryStore } from './services/imageStore.js';
 import { checkoutRoutes } from './routes/checkout.routes.js';
 import { flutterwaveClient } from './services/flutterwave.js';
@@ -31,6 +32,7 @@ export function createApp({ authRateLimit, applyRateLimit, checkoutRateLimit, im
   app.use('/api/shops', shopRoutes({ applyRateLimit }));
   app.use('/api/products', productRoutes);
   app.use('/api/seller/products', sellerProductRoutes);
+  app.use('/api/seller/orders', sellerOrderRoutes);
   app.use('/api', checkoutRoutes({ checkoutRateLimit }));
   app.use('/api/admin', adminRoutes);
 

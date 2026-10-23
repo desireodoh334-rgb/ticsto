@@ -168,6 +168,25 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 - **Refunds** are manual for now, in the Flutterwave dashboard.
 - **Trying it locally**: set the test keys, place an order, press **Pay now** and use a Flutterwave test card (listed in Flutterwave's docs under "Testing helpers"). The webhook can't reach `localhost`, so locally the return page does the verification; after a "still processing" answer, **Check again** asks Flutterwave once more.
 
+## Orders, escrow and ledger
+
+- **Seller** (`/seller/orders`, `GET /api/seller/orders`): sees their paid orders (never unpaid or cancelled ones), with the delivery address, what the buyer paid, TICSTO's commission and what they receive. **Mark as shipped** (`POST /api/seller/orders/:id/ship`, optional tracking note up to 300 characters) starts the escrow timer: `ESCROW_DAYS` (default 14) from shipping. Orders flagged `refund_needed` can't be shipped.
+- **Buyer** (order page): **I've received it** (`POST /api/orders/:id/confirm-delivery`) releases the payment to the seller early. **Report a problem** (`POST /api/orders/:id/dispute`, reason and description) opens a dispute and **freezes escrow**: no early or automatic release until it's resolved. Resolving disputes (refund or release) comes in step 9.
+- **Automatic release**: a job runs every 10 minutes and releases escrow for shipped orders whose `ESCROW_DAYS` have passed (`server/src/services/escrow.js`).
+- **Commission**: 5% (`COMMISSION_RATE`, per-category and per-shop overrides still apply) on the item subtotal only, never on shipping. The seller's net = items + shipping − commission, converted at the rate locked at checkout. TICSTO pays the Flutterwave fee.
+- Every state change is a single conditional database update, so the buyer confirming while the timer fires (or a double click) releases once.
+- **Ledger** (`server/src/services/ledger.js`): every money movement is a balanced double-entry transaction, in the order's currency (kobo for NGN):
+
+  | Movement | Debit | Credit |
+  |---|---|---|
+  | Payment verified (`payment:<orderId>`) | Buyer payments (Flutterwave balance) | Escrow |
+  | Flutterwave fee (`fee:<orderId>`) | Flutterwave fees | Buyer payments |
+  | Escrow released (`release:<orderId>`) | Escrow | Owed to seller (net) + TICSTO commission |
+
+  Entries can't be edited or deleted (corrections are new entries). The transaction ids are fixed per order and the ledger has a unique index, so recording the same movement twice is impossible. A dispute moves no money, so it writes no entry. Payouts (step 8) will move "owed to seller" to "seller paid".
+- **Admin** (`/admin/orders`): "Needs attention" list, then every order with filters (status, escrow, order number / buyer email / shop, date range, needs attention only), 50 per page. **Details** shows the amounts, history and the order's ledger entries.
+- **Known limit**: without database transactions, a crash right after an escrow release and before its ledger entry is written would leave that entry missing (step 11 can add transactions; payment entries are re-written on every verification, so those heal).
+
 ## Client pages
 
 Routes are in `client/src/routes/AppRoutes.jsx` (React Router). Areas and their side-nav links are in `client/src/routes/areas.js`:
@@ -209,5 +228,6 @@ Key decisions:
 - [x] Products: categories, seller CRUD with photos, admin approval queue, search and filters
 - [x] Cart (client-side) and checkout: one order per shop, flat shipping per shop, 15-minute stock reservation, domestic-only setting
 - [x] Flutterwave payments (test mode): NGN at a rate locked at checkout, redirect flow, server-side verification, webhook
-- [ ] Escrow, payouts, ledger
+- [x] Orders, escrow and ledger: seller ships, 14-day escrow from shipping, buyer confirms early, disputes freeze escrow, double-entry ledger, admin order list
+- [ ] Payouts
 - [ ] Disputes, reviews, listing reports

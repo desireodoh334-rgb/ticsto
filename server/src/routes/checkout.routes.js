@@ -11,9 +11,10 @@ import {
   quote,
   verifyCheckout,
 } from '../controllers/checkout.controller.js';
+import { confirmOrderDelivery, reportProblem } from '../controllers/order.controller.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
-import { checkoutSchema, quoteSchema, verifySchema } from '../validators/checkout.schemas.js';
+import { checkoutSchema, disputeSchema, quoteSchema, verifySchema } from '../validators/checkout.schemas.js';
 
 export function checkoutRoutes({ checkoutRateLimit = 20 } = {}) {
   const router = Router();
@@ -36,6 +37,8 @@ export function checkoutRoutes({ checkoutRateLimit = 20 } = {}) {
   router.post('/checkout/:checkoutId/verify', requireAuth, validateBody(verifySchema), verifyCheckout);
   router.post('/payments/flutterwave/webhook', flutterwaveWebhook);
   router.get('/orders/mine', requireAuth, myOrders);
+  router.post('/orders/:id/confirm-delivery', requireAuth, confirmOrderDelivery);
+  router.post('/orders/:id/dispute', requireAuth, validateBody(disputeSchema), reportProblem);
 
   return router;
 }

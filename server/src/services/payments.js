@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { env } from '../config/env.js';
 import { Order } from '../models/index.js';
 import { HttpError } from '../utils/HttpError.js';
+import { recordPayment } from './ledger.js';
 import { claimStockForPaidOrder } from './stock.js';
 
 // Flutterwave redirect checkout, test mode only.
@@ -131,6 +132,10 @@ export async function confirmPayment(transactionId, flutterwave, { checkoutId: e
       await claimStockForPaidOrder(updated._id);
     }
   }
+  // Ledger: recorded for every paid order of this checkout; a no-op if it
+  // already is, so a retry also fills in anything an interrupted call missed.
+  for (const paid of await Order.find({ checkoutId, 'payment.status': 'successful' })) await recordPayment(paid);
+
   // A second, different successful payment for an order that was already
   // paid (e.g. the buyer paid twice): the money must go back.
   if (!changed && orders[0].payment.flwTransactionId && orders[0].payment.flwTransactionId !== String(tx.id)) {

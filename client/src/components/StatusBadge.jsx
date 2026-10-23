@@ -12,6 +12,12 @@ const STATUSES = {
   pending_payment: { label: 'Awaiting payment', tone: 'warning', icon: 'M12 7v5l3 2M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z' },
   cancelled: { label: 'Cancelled', tone: 'neutral', icon: 'M6 6l12 12M18 6 6 18' },
   paid: { label: 'Paid', tone: 'success', icon: 'M4 12.5 9.5 18 20 6' },
+  shipped: { label: 'Shipped', tone: 'neutral', icon: 'M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z' },
+  delivered: { label: 'Delivered', tone: 'success', icon: 'M4 12.5 9.5 18 20 6' },
+  completed: { label: 'Completed', tone: 'success', icon: 'M4 12.5 9.5 18 20 6' },
+  disputed: { label: 'Problem reported', tone: 'warning', icon: 'M12 2 1 21h22L12 2Zm0 6 .01 6M12 17.5v.01' },
+  refunded: { label: 'Refunded', tone: 'neutral', icon: 'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3' },
+  partially_refunded: { label: 'Partly refunded', tone: 'neutral', icon: 'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3' },
 };
 
 // `label` replaces the default wording, e.g. "Live" for an approved product.
