@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import Alert from '../../components/Alert.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
-import { api } from '../../api/client.js';
+import { api, errorText } from '../../api/client.js';
 import { countryName } from '../../utils/countries.js';
 import styles from './Admin.module.css';
 
@@ -21,7 +21,7 @@ export default function AdminShopsPage() {
     setState({ loading: true });
     api(`/admin/shops?status=${status}`)
       .then((data) => setState({ shops: data.shops }))
-      .catch((err) => setState({ error: err.message }));
+      .catch((err) => setState({ error: errorText(err) }));
   }, [status]);
 
   return (

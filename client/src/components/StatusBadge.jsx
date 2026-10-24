@@ -22,7 +22,7 @@ const STATUSES = {
 
 // `label` replaces the default wording, e.g. "Live" for an approved product.
 export default function StatusBadge({ status, label }) {
-  const s = { ...(STATUSES[status] ?? { label: status, tone: 'warning', icon: '' }), ...(label && { label }) };
+  const s = { ...(STATUSES[status] ?? { label: status || 'Unknown', tone: 'warning', icon: '' }), ...(label && { label }) };
   return (
     <span className={`${styles.badge} ${styles[s.tone]}`}>
       <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">

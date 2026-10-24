@@ -1,4 +1,4 @@
-const BASE_URL = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
+const BASE_URL = (import.meta.env?.VITE_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
 
 export class ApiError extends Error {
   constructor(status, message, fields = {}) {
@@ -7,6 +7,11 @@ export class ApiError extends Error {
     this.fields = fields;
   }
 }
+
+// Text that is safe to show people. Messages from the TICSTO API are written
+// for them; anything else (e.g. a bug in a page: "Cannot read properties of
+// undefined") gets a plain message instead.
+export const errorText = (err) => (err instanceof ApiError && err.message ? err.message : 'Something went wrong. Please try again.');
 
 async function send(path, { method = 'GET', body } = {}) {
   const isForm = body instanceof FormData;

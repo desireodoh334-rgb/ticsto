@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import Header from './Header.jsx';
 import Footer from './Footer.jsx';
+import ErrorBoundary from '../ErrorBoundary.jsx';
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
@@ -26,6 +27,7 @@ function useHeaderHeight(ref) {
 }
 
 export default function Layout() {
+  const location = useLocation();
   const headerRef = useRef(null);
   useHeaderHeight(headerRef);
   return (
@@ -36,7 +38,9 @@ export default function Layout() {
       </a>
       <Header headerRef={headerRef} />
       <main id="main">
-        <Outlet />
+        <ErrorBoundary resetKey={location.pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
       <Footer />
     </>

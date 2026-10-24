@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import Alert from '../../components/Alert.jsx';
 import Container from '../../components/layout/Container.jsx';
-import { api } from '../../api/client.js';
+import { api, errorText } from '../../api/client.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useCart } from '../../context/CartContext.jsx';
 import { imageUrl } from '../../utils/images.js';
@@ -20,7 +20,7 @@ export function useQuote(items, country) {
     setState((s) => ({ ...s, loading: true }));
     api('/cart/quote', { method: 'POST', body: { items, country } })
       .then((d) => !cancelled && setState({ quote: d.quote }))
-      .catch((err) => !cancelled && setState({ error: err.message }));
+      .catch((err) => !cancelled && setState({ error: errorText(err) }));
     return () => {
       cancelled = true;
     };

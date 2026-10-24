@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ApiError } from '../../api/client.js';
+import { ApiError, errorText } from '../../api/client.js';
 
 // Form state plus API error handling: the API's message goes at the top of
 // the form and its per-field messages next to each field.
@@ -27,7 +27,7 @@ export function useForm(initial) {
       return await action(values);
     } catch (err) {
       if (err instanceof ApiError) setFieldErrors(err.fields);
-      setFormError(err.message);
+      setFormError(errorText(err));
       return undefined;
     } finally {
       setSubmitting(false);

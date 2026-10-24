@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import Alert from '../../components/Alert.jsx';
-import { api } from '../../api/client.js';
+import { api, errorText } from '../../api/client.js';
 import { imageUrl } from '../../utils/images.js';
 import styles from './Seller.module.css';
 
@@ -22,7 +22,7 @@ export default function ProductImages({ product, onChange }) {
       onChange(data.product);
     } catch (err) {
       // 503 = image storage not configured yet: a warning, not the seller's fault.
-      setError({ variant: err.status === 503 ? 'warning' : 'error', message: err.fields?.images ?? err.message });
+      setError({ variant: err.status === 503 ? 'warning' : 'error', message: err.fields?.images ?? errorText(err) });
     } finally {
       setBusy(false);
       if (input.current) input.current.value = '';

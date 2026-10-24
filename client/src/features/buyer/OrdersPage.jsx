@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import Alert from '../../components/Alert.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
-import { api } from '../../api/client.js';
+import { api, errorText } from '../../api/client.js';
 import { formatMoney, formatUsd } from '../../utils/money.js';
 import styles from './Account.module.css';
 import { plural } from '../../utils/plural.js';
@@ -12,7 +12,7 @@ export default function OrdersPage() {
   useEffect(() => {
     api('/orders/mine')
       .then((d) => setState({ orders: d.orders }))
-      .catch((err) => setState({ error: err.message }));
+      .catch((err) => setState({ error: errorText(err) }));
   }, []);
 
   return (

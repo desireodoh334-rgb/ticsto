@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import Alert from '../../components/Alert.jsx';
-import { api } from '../../api/client.js';
+import { api, errorText } from '../../api/client.js';
 import styles from './Admin.module.css';
 
 const percent = (rate) => `${+(rate * 100).toFixed(2)}%`;
@@ -17,7 +17,7 @@ function CategoryRow({ category, defaultRate, onSaved }) {
       const d = await api(`/admin/categories/${category.id}`, { method: 'PATCH', body: changes });
       onSaved(d.category);
     } catch (err) {
-      setError(err.fields?.commissionRate ?? err.message);
+      setError(err.fields?.commissionRate ?? errorText(err));
     } finally {
       setBusy(false);
     }
@@ -71,7 +71,7 @@ export default function AdminCategoriesPage() {
   useEffect(() => {
     api('/admin/categories')
       .then((d) => setState(d))
-      .catch((err) => setState({ error: err.message }));
+      .catch((err) => setState({ error: errorText(err) }));
   }, []);
 
   const replace = (updated) => setState((s) => ({ ...s, categories: s.categories.map((c) => (c.id === updated.id ? updated : c)) }));

@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router';
 import Alert from '../../components/Alert.jsx';
 import Field from '../../components/form/Field.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
-import { api } from '../../api/client.js';
+import { api, errorText } from '../../api/client.js';
 import { countryName } from '../../utils/countries.js';
 import DocumentViewer from './DocumentViewer.jsx';
 import styles from './Admin.module.css';
@@ -19,7 +19,7 @@ export default function AdminShopDetailPage() {
   const load = useCallback(() => {
     api(`/admin/shops/${id}`)
       .then((data) => setState({ shop: data.shop }))
-      .catch((err) => setState({ error: err.message }));
+      .catch((err) => setState({ error: errorText(err) }));
   }, [id]);
   useEffect(load, [load]);
 
@@ -31,7 +31,7 @@ export default function AdminShopDetailPage() {
       setReason('');
       load();
     } catch (err) {
-      setAction({ error: err.message, fields: err.fields });
+      setAction({ error: errorText(err), fields: err.fields });
     }
   }
 
