@@ -188,3 +188,54 @@
   height: 1.25rem;
   accent-color: var(--color-brand);
 }
+
+/* All orders */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.filters label:not(.checkbox) {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.filters input:not([type='checkbox']),
+.filters select {
+  min-height: 40px;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font: inherit;
+  font-weight: 400;
+}
+
+.filters input[type='search'] {
+  width: min(100%, 18rem);
+}
+
+.filterButtons {
+  display: flex;
+  gap: var(--space-2);
+  margin-block: var(--space-2);
+}
+
+.orderDetail {
+  padding: var(--space-3) 0;
+}
+
+.orderDetail h3 {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--font-size-base);
+}
+
+.orderDetail ul {
+  margin: 0;
+  padding-left: var(--space-4);
+}

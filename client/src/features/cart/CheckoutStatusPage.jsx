@@ -3,9 +3,11 @@ import { Link, useParams, useSearchParams } from 'react-router';
 import Alert from '../../components/Alert.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import Container from '../../components/layout/Container.jsx';
+import OrderActions from '../buyer/OrderActions.jsx';
 import { api } from '../../api/client.js';
 import { formatMoney, formatRate, formatUsd } from '../../utils/money.js';
 import styles from './Cart.module.css';
+import { afterVerifyError, RETRY_DELAYS_MS } from './verifyRetry.js';
 
 function useCountdown(until) {
   const [now, setNow] = useState(Date.now());
@@ -22,12 +24,18 @@ function useCountdown(until) {
 // What the buyer sees after coming back from Flutterwave. The order is only
 // "paid" once the server has checked the payment with Flutterwave itself.
 const RESULTS = {
-  paid: { variant: 'success', title: 'Payment received. Thank you!', text: 'The sellers have been told to get your order ready.' },
+  paid: { variant: 'success', title: 'Payment received. Thank you!', text: 'Your order is now with the seller, who will ship it. TICSTO holds your payment until it’s delivered.' },
   failed: { variant: 'error', title: 'The payment didn’t go through.', text: 'No money was taken. You can try again while your items are held.' },
   pending: { variant: 'warning', title: 'Your payment is still being processed.', text: 'This can take a few minutes for bank transfer and USSD. Check again in a moment.' },
   mismatch: { variant: 'warning', title: 'We couldn’t match your payment to this order.', text: 'Your order isn’t marked as paid yet. Our team has been alerted and will contact you.' },
   cancelled: { variant: 'warning', title: 'You didn’t finish paying.', text: 'No money was taken. You can try again while your items are held.' },
+  checking: {
+    variant: 'warning',
+    title: 'We’re still checking your payment.',
+    text: 'We couldn’t get an answer from the payment provider yet. Don’t pay again: if money left your account, this order will update. Check again in a minute.',
+  },
 };
+
 
 export default function CheckoutStatusPage() {
   const { checkoutId } = useParams();
@@ -35,45 +43,60 @@ export default function CheckoutStatusPage() {
   const [state, setState] = useState({ loading: true });
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
-  // Kept after a "pending" answer so the buyer can ask the server to check again.
+  const [verifying, setVerifying] = useState(false);
+  // The transaction to re-check after a "pending" or "checking" answer.
   const [pendingTx, setPendingTx] = useState(null);
   const checkout = state.checkout;
   const countdown = useCountdown(checkout?.status === 'awaiting_payment' ? checkout.expiresAt : null);
   const returned = useRef({ status: params.get('status'), transactionId: params.get('transaction_id') });
+  const started = useRef(null);
+  const path = `/checkout/${encodeURIComponent(checkoutId)}`;
+
+  // Asks the server to verify with Flutterwave. Temporary failures keep the
+  // page in "checking" and retry; they never contradict an order that is paid.
+  async function verify(transactionId, attempt = 0) {
+    setVerifying(true);
+    try {
+      const d = await api(`${path}/verify`, { method: 'POST', body: { transactionId } });
+      setResult(d.result);
+      setPendingTx(d.result === 'pending' ? transactionId : null);
+      setState({ checkout: d.checkout });
+      setVerifying(false);
+    } catch (err) {
+      // The webhook may already have marked it paid.
+      const d = err.status >= 400 && err.status < 500 ? null : await api(path).catch(() => null);
+      if (d) setState({ checkout: d.checkout });
+      const next = afterVerifyError(err, d?.checkout ?? state.checkout, attempt);
+      if (next === 'retry') {
+        setTimeout(() => verify(transactionId, attempt + 1), RETRY_DELAYS_MS[attempt]);
+        return;
+      }
+      if (next === 'error') setState((s) => ({ ...s, loading: false, error: err.message }));
+      setResult(next === 'error' ? null : next);
+      setPendingTx(next === 'checking' ? transactionId : null);
+      setVerifying(false);
+    }
+  }
 
   useEffect(() => {
-    const path = `/checkout/${encodeURIComponent(checkoutId)}`;
+    // Once per checkout, even when React runs effects twice in development.
+    if (started.current === checkoutId) return;
+    started.current = checkoutId;
     const { status, transactionId } = returned.current;
-    let request;
+    if (status || transactionId) setParams({}, { replace: true });
     if (transactionId && /^\d{1,20}$/.test(transactionId)) {
       // Back from Flutterwave: ask the server to verify. The status in the URL is never trusted.
-      request = api(`${path}/verify`, { method: 'POST', body: { transactionId } }).then((d) => {
-        setResult(d.result);
-        setPendingTx(d.result === 'pending' ? transactionId : null);
-        return d;
-      });
-    } else {
-      if (status === 'cancelled') setResult('cancelled');
-      request = api(path);
+      verify(transactionId);
+      return;
     }
-    if (status || transactionId) setParams({}, { replace: true });
-    request.then((d) => setState({ checkout: d.checkout })).catch((err) => setState({ error: err.message }));
+    if (status === 'cancelled') setResult('cancelled');
+    api(path)
+      .then((d) => setState({ checkout: d.checkout }))
+      .catch((err) => setState({ error: err.message }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkoutId]);
 
-  async function checkAgain() {
-    setBusy(true);
-    try {
-      const d = await api(`/checkout/${encodeURIComponent(checkoutId)}/verify`, { method: 'POST', body: { transactionId: pendingTx } });
-      setResult(d.result);
-      if (d.result !== 'pending') setPendingTx(null);
-      setState({ checkout: d.checkout });
-    } catch (err) {
-      setState((s) => ({ ...s, error: err.message }));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const replaceOrder = (order) => setState((s) => ({ ...s, checkout: { ...s.checkout, orders: s.checkout.orders.map((o) => (o.id === order.id ? order : o)) } }));
 
   async function pay() {
     setBusy(true);
@@ -105,18 +128,19 @@ export default function CheckoutStatusPage() {
       <title>Your order · TICSTO</title>
       <div className={styles.page}>
         <h1>Your order</h1>
-        {state.loading && <p role="status">{returned.current.transactionId ? 'Checking your payment…' : 'Loading…'}</p>}
-        {result && RESULTS[result] && (
+        {verifying ? <p role="status">Checking your payment…</p> : state.loading && <p role="status">Loading…</p>}
+        {!verifying && result && RESULTS[result] && (
           <Alert variant={RESULTS[result].variant} title={RESULTS[result].title}>
             <p>{RESULTS[result].text}</p>
             {pendingTx && (
-              <button type="button" className="btn btn-secondary" disabled={busy} onClick={checkAgain}>
+              <button type="button" className="btn btn-secondary" disabled={verifying} onClick={() => verify(pendingTx, RETRY_DELAYS_MS.length)}>
                 Check again
               </button>
             )}
           </Alert>
         )}
-        {state.error && <Alert variant="error" title={state.error} />}
+        {/* A paid order never shows an error from a later check. */}
+        {state.error && checkout?.status !== 'paid' && <Alert variant="error" title={state.error} />}
         {checkout && (
           <div className={styles.layout}>
             <div>
@@ -140,6 +164,7 @@ export default function CheckoutStatusPage() {
                       <span>{o.shippingCents === 0 ? 'Free' : formatUsd(o.shippingCents)}</span>
                     </li>
                   </ul>
+                  <OrderActions order={o} onChange={replaceOrder} />
                 </section>
               ))}
             </div>

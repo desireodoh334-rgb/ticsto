@@ -226,3 +226,90 @@ h1.titleRow {
 .shippingForm > * + * {
   margin-top: var(--space-3);
 }
+
+/* Orders */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-6);
+}
+
+.tab {
+  min-height: 40px;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Selected: filled red with white text and bold, not color alone. */
+.tab[aria-pressed='true'] {
+  background: var(--color-brand);
+  border-color: var(--color-brand);
+  color: var(--color-on-brand);
+  font-weight: 700;
+}
+
+.orderList {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.orderCard {
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.orderCard .sectionTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.orderGrid {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-6);
+}
+
+.smallHeading {
+  margin: var(--space-3) 0 var(--space-1);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.plainList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.address {
+  font-style: normal;
+}
+
+.preLine {
+  white-space: pre-line;
+}
+
+.shipForm {
+  max-width: 480px;
+  margin-top: var(--space-4);
+}
+
+@media (max-width: 560px) {
+  .orderGrid {
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
+  }
+}

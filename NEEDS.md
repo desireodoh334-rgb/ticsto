@@ -75,6 +75,11 @@ Approved by you on 2026-10-13. Ask before changing any of these.
 | 6.4 | Flutterwave redirect (hosted page) flow. (2026-10-23) |
 | 6.5 | Every payment is verified server-side with Flutterwave before an order is marked paid; the redirect is never trusted alone. A webhook (with the secret hash) does the same check. Test mode only until you say otherwise. (2026-10-23) |
 | 6.7 | Test mode only: if Flutterwave's rate lookup fails and every Flutterwave key is a test key, a fixed fallback rate (`TEST_FALLBACK_NGN_RATE`, default 1500) is used, recorded on the order and shown as "TEST RATE". It never applies with live keys. (2026-10-23) |
+| 7.1 | The seller marks an order shipped, with an optional tracking note (free text, up to 300 characters). The escrow timer (`ESCROW_DAYS=14`) starts at shipping. (2026-10-23) |
+| 7.2 | *Changed 2026-10-24:* the buyer can confirm delivery once the order is shipped. The seller is paid `CONFIRMATION_DISPUTE_HOURS` (default 48) after the confirmation; during that window the buyer can still report a problem, which freezes the payment. (Replaces "confirming releases the payment at once and is final".) |
+| 7.3 | The buyer can report a problem (opens a dispute) while the payment is still held, whether or not the order has shipped. This freezes escrow. Only opening is built now; resolving (refund or release) is step 9. (Claude's default, 2026-10-23.) |
+| 7.4 | Every money movement is an append-only double-entry ledger transaction in the order's currency at the locked rate. Commission is recognised when escrow is released, not at payment. (Claude's default, 2026-10-23.) |
+| 7.5 | Orders flagged "refund needed" can't be marked shipped. (Claude's default, 2026-10-23.) |
 | 6.6 | Refunds are manual for now (Flutterwave dashboard). (2026-10-23) |
 | 4.2 | Changing an approved product's title, description, images or category sends it back to the approval queue; price and stock changes don't. |
 | 4.3 | Product photos: up to 8 images, 5 MB each, JPEG/PNG/WebP. |

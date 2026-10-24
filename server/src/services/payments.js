@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { env } from '../config/env.js';
 import { Order } from '../models/index.js';
 import { HttpError } from '../utils/HttpError.js';
+import { recordPayment } from './ledger.js';
 import { claimStockForPaidOrder } from './stock.js';
 
 // Flutterwave redirect checkout, test mode only.
@@ -77,6 +78,13 @@ async function flagMismatch(checkoutId, reason) {
 // and the webhook at once.
 // Returns { status: 'paid' | 'failed' | 'pending' | 'mismatch', checkoutId }.
 export async function confirmPayment(transactionId, flutterwave, { checkoutId: expectedCheckoutId } = {}) {
+  // Already paid: nothing to check, so a repeated check (a refresh, a second
+  // tab, the page asking twice) never depends on reaching Flutterwave again.
+  if (expectedCheckoutId) {
+    const existing = await Order.find({ checkoutId: expectedCheckoutId }, { 'payment.status': 1 });
+    if (existing.length && existing.every((o) => o.payment.status === 'successful')) return { status: 'paid', checkoutId: expectedCheckoutId };
+  }
+
   const tx = await flutterwave.verifyTransaction(transactionId);
   const match = TX_REF.exec(tx?.tx_ref ?? '');
   if (!match) throw new HttpError(400, 'This payment isn’t for a TICSTO order.');
@@ -97,6 +105,7 @@ export async function confirmPayment(transactionId, flutterwave, { checkoutId: e
 
   const fees = splitFee(orders, toMinor(tx.app_fee ?? 0), totalMinor);
   const now = new Date();
+  let changed = 0;
   for (const [i, order] of orders.entries()) {
     // Only the first confirmation for this order does anything.
     const updated = await Order.findOneAndUpdate(
@@ -118,7 +127,21 @@ export async function confirmPayment(transactionId, flutterwave, { checkoutId: e
       },
       { returnDocument: 'after' }
     );
-    if (updated) await claimStockForPaidOrder(updated._id);
+    if (updated) {
+      changed++;
+      await claimStockForPaidOrder(updated._id);
+    }
+  }
+  // Ledger: recorded for every paid order of this checkout; a no-op if it
+  // already is, so a retry also fills in anything an interrupted call missed.
+  for (const paid of await Order.find({ checkoutId, 'payment.status': 'successful' })) await recordPayment(paid);
+
+  // A second, different successful payment for an order that was already
+  // paid (e.g. the buyer paid twice): the money must go back.
+  if (!changed && orders[0].payment.flwTransactionId && orders[0].payment.flwTransactionId !== String(tx.id)) {
+    const reason = `Paid twice: Flutterwave transaction ${tx.id} arrived after the checkout was already paid by transaction ${orders[0].payment.flwTransactionId}. Refund ${tx.currency} ${toMajor(paidMinor)}.`;
+    const res = await Order.updateOne({ _id: orders[0]._id, 'flags.reason': { $ne: reason } }, { $push: { flags: { type: 'refund_needed', reason } } });
+    if (res.modifiedCount) console.warn(`[payments] REFUND NEEDED for checkout ${checkoutId}: ${reason}`);
   }
   return { status: 'paid', checkoutId };
 }

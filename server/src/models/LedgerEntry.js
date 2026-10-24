@@ -4,6 +4,10 @@ import { cents, currencyCode } from './shared.js';
 // Double-entry ledger: every money movement is written as entries sharing a
 // transactionId, and for each transactionId total debits must equal total credits.
 // Entries are append-only — corrections are new entries, never edits.
+// Amounts are in the order's charge currency (minor units, e.g. kobo), at the
+// rate locked at checkout. transactionIds are deterministic (e.g.
+// "payment:<orderId>"), and a unique index makes recording the same movement
+// twice impossible. Written by services/ledger.js only.
 
 export const LEDGER_ACCOUNTS = [
   'buyer_payments', // money received from buyers via Flutterwave
@@ -12,7 +16,7 @@ export const LEDGER_ACCOUNTS = [
   'seller_paid', // sent to sellers
   'platform_revenue', // TICSTO commission
   'processor_fees', // Flutterwave fees
-  'fx_adjustments', // FX difference absorbed by TICSTO
+  'fx_adjustments', // unused: the rate is locked at checkout, so TICSTO has no FX difference (decision 6.1)
   'refunds', // returned to buyers
 ];
 
@@ -31,12 +35,12 @@ export const LEDGER_ENTRY_TYPES = [
 
 const ledgerEntrySchema = new mongoose.Schema(
   {
-    transactionId: { type: String, required: true, index: true },
+    transactionId: { type: String, required: true },
     type: { type: String, enum: LEDGER_ENTRY_TYPES, required: true },
     account: { type: String, enum: LEDGER_ACCOUNTS, required: true },
     direction: { type: String, enum: ['debit', 'credit'], required: true },
-    amountCents: cents({ required: true }),
-    currency: currencyCode({ default: 'USD' }),
+    amountMinor: cents({ required: true, min: 1 }),
+    currency: currencyCode({ required: true }),
 
     order: { type: mongoose.Schema.Types.ObjectId, ref: 'Order' },
     shop: { type: mongoose.Schema.Types.ObjectId, ref: 'Shop' },
@@ -51,6 +55,7 @@ const ledgerEntrySchema = new mongoose.Schema(
   { timestamps: { createdAt: true, updatedAt: false } }
 );
 
+ledgerEntrySchema.index({ transactionId: 1, account: 1, direction: 1 }, { unique: true });
 ledgerEntrySchema.index({ order: 1, createdAt: 1 });
 ledgerEntrySchema.index({ shop: 1, createdAt: 1 });
 ledgerEntrySchema.index({ account: 1, createdAt: 1 });
