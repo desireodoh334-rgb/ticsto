@@ -18,3 +18,6 @@ export const formatRate = (rate, currency) => `${formatMoney(Math.round(rate * 1
 
 // "23 Oct 2026"
 export const formatDate = (d) => (d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+
+// "25 Oct 2026, 14:30"
+export const formatDateTime = (d) => (d ? `${formatDate(d)}, ${new Date(d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : '');

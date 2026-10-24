@@ -72,6 +72,10 @@ export const business = Object.freeze({
   // Days after the seller marks an order shipped before escrow auto-releases.
   escrowDays: readNumber('ESCROW_DAYS', 14, { min: 1 }),
 
+  // Hours after the buyer confirms delivery during which they can still
+  // report a problem; the seller is paid when this window ends.
+  confirmationDisputeHours: readNumber('CONFIRMATION_DISPUTE_HOURS', 48, { min: 1, max: 720 }),
+
   processorFeePayer: readEnum('PROCESSOR_FEE_PAYER', FEE_PAYERS, 'platform'),
 
   // Countries a seller's shop can be based in. Default: Nigeria only.

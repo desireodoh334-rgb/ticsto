@@ -2,7 +2,7 @@ import { useState } from 'react';
 import Alert from '../../components/Alert.jsx';
 import Field from '../../components/form/Field.jsx';
 import { api } from '../../api/client.js';
-import { formatDate } from '../../utils/money.js';
+import { formatDate, formatDateTime } from '../../utils/money.js';
 import styles from './Account.module.css';
 
 const REASONS = [
@@ -18,6 +18,8 @@ function statusText(o) {
       return 'Paid. The seller is getting your order ready. TICSTO holds your payment until it’s delivered.';
     case 'shipped':
       return `Shipped on ${formatDate(o.shippedAt)}. Your payment goes to the seller on ${formatDate(o.escrow.autoReleaseAt)}, or when you confirm delivery. If something is wrong, report it before then.`;
+    case 'delivered':
+      return `You confirmed delivery on ${formatDateTime(o.deliveredAt)}. If something is wrong, you can still report a problem until ${formatDateTime(o.escrow.autoReleaseAt)}. After that, your payment goes to the seller.`;
     case 'completed':
       return o.deliveredAt ? `You confirmed delivery on ${formatDate(o.deliveredAt)}. Payment was released to the seller.` : `Completed. Payment was released to the seller on ${formatDate(o.escrow.releasedAt)}.`;
     case 'disputed':
@@ -56,7 +58,8 @@ export default function OrderActions({ order, onChange }) {
       {mode === 'confirm' && (
         <div className={styles.confirmBox}>
           <p>
-            <strong>Did everything arrive as described?</strong> Confirming releases your payment to the seller now. You can’t report a problem afterwards.
+            <strong>Did everything arrive as described?</strong> After you confirm, you have {order.confirmationDisputeHours} hours to report a problem. Then your payment goes to the
+            seller.
           </p>
           <div className={styles.buttonRow}>
             <button type="button" className="btn btn-primary" disabled={state.busy} onClick={() => send('confirm-delivery')}>

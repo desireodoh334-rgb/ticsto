@@ -1,3 +1,4 @@
+import { business } from '../config/business.js';
 import mongoose from 'mongoose';
 import { LedgerEntry, Order, Shop, User } from '../models/index.js';
 import { ORDER_STATUSES, ESCROW_STATUSES, ORDER_FLAG_TYPES } from '../models/Order.js';
@@ -39,6 +40,8 @@ function sellerOrderView(o) {
     charge: charge(o),
     shippedAt: o.shippedAt,
     trackingNote: o.tracking?.note,
+    deliveredAt: o.deliveredAt,
+    confirmationDisputeHours: business.confirmationDisputeHours,
     escrow: { status: o.escrow.status, autoReleaseAt: o.escrow.autoReleaseAt, releasedAt: o.escrow.releasedAt, releaseReason: o.escrow.releaseReason },
     refundHold: unresolved(o, 'refund_needed'),
   };

@@ -4,12 +4,13 @@ import Alert from '../../components/Alert.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import Field from '../../components/form/Field.jsx';
 import { api } from '../../api/client.js';
-import { formatDate, formatMoney } from '../../utils/money.js';
+import { formatDate, formatDateTime, formatMoney } from '../../utils/money.js';
 import styles from './Seller.module.css';
 
 const TABS = [
   { status: 'paid', label: 'To ship' },
   { status: 'shipped', label: 'Shipped' },
+  { status: 'delivered', label: 'Delivered' },
   { status: 'completed', label: 'Completed' },
   { status: 'disputed', label: 'Problems' },
   { status: '', label: 'All' },
@@ -18,7 +19,10 @@ const TABS = [
 function escrowText(o) {
   if (o.refundHold) return null;
   if (o.status === 'paid') return 'The buyer has paid. TICSTO holds the money until you ship and the order is delivered.';
-  if (o.status === 'shipped') return `Payment is released to you on ${formatDate(o.escrow.autoReleaseAt)}, or sooner if the buyer confirms delivery.`;
+  if (o.status === 'shipped')
+    return `Payment is released to you on ${formatDate(o.escrow.autoReleaseAt)}. If the buyer confirms delivery sooner, it's released ${o.confirmationDisputeHours} hours after they confirm.`;
+  if (o.status === 'delivered')
+    return `The buyer confirmed delivery on ${formatDateTime(o.deliveredAt)}. Payment is released to you on ${formatDateTime(o.escrow.autoReleaseAt)}, unless they report a problem before then.`;
   if (o.status === 'completed') return `Payment released on ${formatDate(o.escrow.releasedAt)}. It will be sent to your payout account.`;
   if (o.status === 'disputed') return 'The buyer reported a problem. Payment is on hold until TICSTO resolves it.';
   return null;

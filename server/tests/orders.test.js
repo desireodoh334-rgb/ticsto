@@ -13,7 +13,8 @@ import { hashPassword } from '../src/utils/password.js';
 const flw = fakeFlutterwave({ rate: 1500 });
 const app = createApp({ authRateLimit: 1000, checkoutRateLimit: 1000, imageStore: { upload() {}, remove() {} }, flutterwave: flw });
 const address = { fullName: 'Bola Buyer', phone: '+234 802 000 0000', line1: '5 Allen Avenue', city: 'Ikeja', region: 'Lagos', country: 'NG' };
-const DAY = 24 * 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
 
 before(startDb);
 after(stopDb);
@@ -157,17 +158,26 @@ describe('seller orders', () => {
 });
 
 describe('escrow release', () => {
-  test('the buyer confirms delivery: funds released early, commission to TICSTO, net payable to the seller', async () => {
+  test('the buyer confirms delivery: payment held 48 more hours, then released (commission to TICSTO, net to the seller)', async () => {
     const { buyer, alphaSeller, alpha } = await paidCheckout();
     assert.equal((await confirm(buyer, alpha)).status, 409, 'not shipped yet');
     await ship(alphaSeller, alpha);
     const res = await confirm(buyer, alpha);
     assert.equal(res.status, 200, JSON.stringify(res.body));
-    assert.equal(res.body.order.status, 'completed');
-    const o = await Order.findById(alpha.id);
-    assert.equal(o.escrow.status, 'released');
-    assert.equal(o.escrow.releaseReason, 'buyer_confirmed');
-    assert.ok(o.deliveredAt);
+    assert.equal(res.body.order.status, 'delivered');
+    assert.equal(res.body.order.canDispute, true, 'still possible during the window');
+    assert.equal(res.body.order.canConfirmDelivery, false);
+    let o = await Order.findById(alpha.id);
+    assert.equal(o.escrow.status, 'held');
+    assert.equal(o.escrow.autoReleaseAt.getTime() - o.deliveredAt.getTime(), 48 * HOUR, 'released 48 hours after confirming');
+    assert.equal((await entries(alpha)).filter((e) => e.type === 'escrow_release').length, 0, 'nothing released yet');
+    assert.equal((await confirm(buyer, alpha)).status, 409, 'only once');
+
+    const confirmedAt = o.deliveredAt.getTime();
+    assert.equal(await releaseDueEscrow(new Date(confirmedAt + 47 * HOUR)), 0);
+    assert.equal(await releaseDueEscrow(new Date(confirmedAt + 48 * HOUR + 1000)), 1);
+    o = await Order.findById(alpha.id);
+    assert.deepEqual([o.status, o.escrow.status, o.escrow.releaseReason], ['completed', 'released', 'buyer_confirmed']);
 
     const rel = (await entries(alpha)).filter((e) => e.transactionId === `release:${alpha.id}`);
     assert.deepEqual(
@@ -178,11 +188,42 @@ describe('escrow release', () => {
         ['seller_payable', 'credit', (5100 + 500 - 255) * 1500],
       ].sort()
     );
-    assert.equal((await confirm(buyer, alpha)).status, 409, 'only once');
-    assert.equal((await entries(alpha)).filter((e) => e.type === 'escrow_release').length, 2);
     await assertBalanced();
     const escrow = (await accountBalances({ order: alpha._id })).find((b) => b.account === 'escrow');
     assert.equal(escrow.balanceMinor, 0, 'nothing left in escrow for this order');
+  });
+
+  test('a problem reported within 48 hours of confirming freezes the payment', async () => {
+    const { buyer, alphaSeller, alpha } = await paidCheckout();
+    await ship(alphaSeller, alpha);
+    await confirm(buyer, alpha);
+    const res = await dispute(buyer, alpha);
+    assert.equal(res.status, 201, JSON.stringify(res.body));
+    const o = await Order.findById(alpha.id);
+    assert.deepEqual([o.status, o.escrow.status], ['disputed', 'frozen']);
+    assert.equal(await releaseDueEscrow(new Date(Date.now() + 30 * DAY)), 0);
+    assert.equal((await entries(alpha)).filter((e) => e.type === 'escrow_release').length, 0);
+  });
+
+  test('after the 48 hours, the payment is released and it’s too late to report here', async () => {
+    const { buyer, alphaSeller, alpha } = await paidCheckout();
+    await ship(alphaSeller, alpha);
+    await confirm(buyer, alpha);
+    await releaseDueEscrow(new Date(Date.now() + 49 * HOUR));
+    const res = await dispute(buyer, alpha);
+    assert.equal(res.status, 409);
+    assert.match(res.body.error.message, /already been released/);
+  });
+
+  test('the seller sees when they will be paid after the buyer confirms', async () => {
+    const { buyer, alphaSeller, alpha } = await paidCheckout();
+    await ship(alphaSeller, alpha);
+    await confirm(buyer, alpha);
+    const [o] = (await request(app).get('/api/seller/orders?status=delivered').set('Cookie', alphaSeller)).body.orders;
+    assert.equal(o.status, 'delivered');
+    assert.ok(o.deliveredAt);
+    assert.equal(new Date(o.escrow.autoReleaseAt).getTime() - new Date(o.deliveredAt).getTime(), 48 * HOUR);
+    assert.equal(o.confirmationDisputeHours, 48);
   });
 
   test('another buyer can’t confirm', async () => {
@@ -239,7 +280,7 @@ describe('disputes freeze escrow', () => {
   test('after release it’s too late to dispute here', async () => {
     const { buyer, alphaSeller, alpha } = await paidCheckout();
     await ship(alphaSeller, alpha);
-    await confirm(buyer, alpha);
+    await releaseDueEscrow(new Date(Date.now() + 15 * DAY));
     const res = await dispute(buyer, alpha);
     assert.equal(res.status, 409);
     assert.match(res.body.error.message, /already been released/);
