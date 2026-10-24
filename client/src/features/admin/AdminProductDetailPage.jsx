@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router';
 import Alert from '../../components/Alert.jsx';
 import Field from '../../components/form/Field.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
-import { api } from '../../api/client.js';
+import { api, errorText } from '../../api/client.js';
 import { imageUrl } from '../../utils/images.js';
 import { formatUsd } from '../../utils/money.js';
 import styles from './Admin.module.css';
@@ -17,7 +17,7 @@ export default function AdminProductDetailPage() {
   const load = useCallback(() => {
     api(`/admin/products/${id}`)
       .then((d) => setState({ product: d.product }))
-      .catch((err) => setState({ error: err.message }));
+      .catch((err) => setState({ error: errorText(err) }));
   }, [id]);
   useEffect(load, [load]);
 
@@ -29,7 +29,7 @@ export default function AdminProductDetailPage() {
       setReason('');
       load();
     } catch (err) {
-      setAction({ error: err.message, fields: err.fields });
+      setAction({ error: errorText(err), fields: err.fields });
     }
   }
 

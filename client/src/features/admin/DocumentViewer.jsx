@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import Alert from '../../components/Alert.jsx';
-import { apiBlob } from '../../api/client.js';
+import { apiBlob, errorText } from '../../api/client.js';
 import styles from './Admin.module.css';
 
 const LABELS = { government_id: 'Government ID', business_registration: 'Business registration' };
@@ -20,7 +20,7 @@ export default function DocumentViewer({ shopId, doc }) {
         objectUrl = URL.createObjectURL(blob);
         setUrl(objectUrl);
       })
-      .catch((err) => !cancelled && setError(err.message));
+      .catch((err) => !cancelled && setError(errorText(err)));
     return () => {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);

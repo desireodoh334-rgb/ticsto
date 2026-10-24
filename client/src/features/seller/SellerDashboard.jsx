@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import Alert from '../../components/Alert.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
-import { api } from '../../api/client.js';
+import { api, errorText } from '../../api/client.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import ApplicationForm from './ApplicationForm.jsx';
 import ShippingForm from './ShippingForm.jsx';
@@ -22,7 +22,7 @@ export default function SellerDashboard() {
   useEffect(() => {
     Promise.all([api('/shops/mine'), api('/shops/meta')])
       .then(([mine, meta]) => setState({ shop: mine.shop, meta }))
-      .catch((err) => setState({ error: err.message }));
+      .catch((err) => setState({ error: errorText(err) }));
   }, []);
 
   // An approval changes the user's role on the server; pick it up here.

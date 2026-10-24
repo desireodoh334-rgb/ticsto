@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import Alert from '../../components/Alert.jsx';
 import Field from '../../components/form/Field.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
-import { api } from '../../api/client.js';
+import { api, errorText } from '../../api/client.js';
 import { centsToInput } from '../../utils/money.js';
 import { useForm } from '../auth/useForm.js';
 import ProductImages from './ProductImages.jsx';
@@ -77,7 +77,7 @@ export default function ProductEditorPage() {
     setState({ loading: true });
     api(`/seller/products/${id}`)
       .then((d) => setState({ product: d.product }))
-      .catch((err) => setState({ error: err.message }));
+      .catch((err) => setState({ error: errorText(err) }));
   }, [id]);
 
   async function action(path, message, method = 'POST') {
@@ -89,7 +89,7 @@ export default function ProductEditorPage() {
       setState({ product: data.product });
       setNotice({ variant: 'success', message });
     } catch (err) {
-      setNotice({ variant: 'error', message: err.message });
+      setNotice({ variant: 'error', message: errorText(err) });
     } finally {
       setBusy(false);
     }

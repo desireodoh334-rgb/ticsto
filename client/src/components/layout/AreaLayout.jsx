@@ -1,11 +1,13 @@
-import { NavLink, Outlet } from 'react-router';
+import { NavLink, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../../context/AuthContext.jsx';
 import Container from './Container.jsx';
 import styles from './AreaLayout.module.css';
+import ErrorBoundary from '../ErrorBoundary.jsx';
 
 // Two-column layout for the buyer, seller and admin areas: side nav + page.
 export default function AreaLayout({ title, links }) {
   const { user } = useAuth();
+  const location = useLocation();
   const visible = links.filter((link) => !link.roles || link.roles.includes(user?.role));
   return (
     <Container className={styles.area}>
@@ -22,7 +24,9 @@ export default function AreaLayout({ title, links }) {
         </ul>
       </nav>
       <div className={styles.content}>
-        <Outlet />
+        <ErrorBoundary resetKey={location.pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </div>
     </Container>
   );

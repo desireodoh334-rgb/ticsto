@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import Alert from '../../components/Alert.jsx';
 import Container from '../../components/layout/Container.jsx';
-import { api } from '../../api/client.js';
+import { api, errorText } from '../../api/client.js';
 import ProductCard from './ProductCard.jsx';
 import styles from './Products.module.css';
 
@@ -28,7 +28,7 @@ export default function ProductsPage() {
     setState((s) => ({ ...s, loading: true }));
     api(`/products${search ? `?${search}` : ''}`)
       .then((d) => setState(d))
-      .catch((err) => setState({ error: err.message }));
+      .catch((err) => setState({ error: errorText(err) }));
   }, [search]);
 
   // Changing any filter goes back to page 1.

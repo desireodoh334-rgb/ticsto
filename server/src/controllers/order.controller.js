@@ -4,6 +4,7 @@ import { LedgerEntry, Order, Shop, User } from '../models/index.js';
 import { ORDER_STATUSES, ESCROW_STATUSES, ORDER_FLAG_TYPES } from '../models/Order.js';
 import { confirmDelivery, markShipped, openDispute } from '../services/escrow.js';
 import { HttpError } from '../utils/HttpError.js';
+import { fixStoredPlurals } from '../utils/plural.js';
 import { buyerOrderView, chargeView } from './checkout.controller.js';
 
 const orderId = (req) => {
@@ -65,22 +66,40 @@ export async function reportProblem(req, res) {
 const PAGE_SIZE = 50;
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-function adminOrderView(o) {
+// Admin views must load for any order, including ones written before a field
+// existed (e.g. step 5 orders have no charge) or with fields missing: every
+// read is guarded and falls back to an empty value.
+const list = (v) => (Array.isArray(v) ? v : []);
+const num = (v) => (Number.isFinite(v) ? v : null);
+
+export function adminOrderView(o) {
+  const payment = o.payment ?? {};
+  const escrow = o.escrow ?? {};
   return {
     id: o.id,
-    orderNumber: o.orderNumber,
+    orderNumber: o.orderNumber ?? '(no number)',
     checkoutId: o.checkoutId,
-    status: o.status,
+    status: o.status ?? 'pending_payment',
     createdAt: o.createdAt,
-    buyer: o.buyer && { name: o.buyer.name, email: o.buyer.email },
-    shop: o.shop && { name: o.shop.name, slug: o.shop.slug },
-    totalCents: o.amounts.totalCents,
+    buyer: o.buyer ? { name: o.buyer.name, email: o.buyer.email } : null,
+    shop: o.shop ? { name: o.shop.name, slug: o.shop.slug } : null,
+    totalCents: num(o.amounts?.totalCents),
     charge: chargeView(o),
-    payment: { status: o.payment.status, flwTransactionId: o.payment.flwTransactionId, paidAt: o.payment.paidAt, processorFeeMinor: o.charge?.processorFeeMinor ?? 0 },
-    escrow: { status: o.escrow.status, heldAt: o.escrow.heldAt, autoReleaseAt: o.escrow.autoReleaseAt, frozenAt: o.escrow.frozenAt, releasedAt: o.escrow.releasedAt, releaseReason: o.escrow.releaseReason },
+    paid: payment.status === 'successful',
+    payment: { status: payment.status ?? 'pending', flwTransactionId: payment.flwTransactionId, paidAt: payment.paidAt, processorFeeMinor: num(o.charge?.processorFeeMinor) ?? 0 },
+    escrow: {
+      status: escrow.status ?? 'pending',
+      heldAt: escrow.heldAt,
+      autoReleaseAt: escrow.autoReleaseAt,
+      frozenAt: escrow.frozenAt,
+      releasedAt: escrow.releasedAt,
+      releaseReason: escrow.releaseReason,
+    },
     shippedAt: o.shippedAt,
     trackingNote: o.tracking?.note,
-    flags: o.flags.filter((f) => !f.resolvedAt).map((f) => ({ type: f.type, reason: f.reason, at: f.at })),
+    flags: list(o.flags)
+      .filter((f) => f && !f.resolvedAt)
+      .map((f) => ({ type: f.type, reason: f.reason, at: f.at })),
   };
 }
 
@@ -126,9 +145,13 @@ export async function getOrderForAdmin(req, res) {
   res.json({
     order: {
       ...adminOrderView(order),
-      items: order.items.map((i) => ({ title: i.title, qty: i.qty, unitPriceUsdCents: i.unitPriceUsdCents, commissionCents: i.commissionCents })),
-      shippingAddress: order.shippingAddress,
-      statusHistory: order.statusHistory.map((h) => ({ status: h.status, at: h.at, note: h.note })),
+      items: list(order.items)
+        .filter(Boolean)
+        .map((i) => ({ title: i.title, qty: i.qty, unitPriceUsdCents: num(i.unitPriceUsdCents), commissionCents: num(i.commissionCents) })),
+      shippingAddress: order.shippingAddress ?? null,
+      statusHistory: list(order.statusHistory)
+        .filter(Boolean)
+        .map((h) => ({ status: h.status, at: h.at, note: fixStoredPlurals(h.note) })),
     },
     ledger: ledger.map((e) => ({
       id: e.id,

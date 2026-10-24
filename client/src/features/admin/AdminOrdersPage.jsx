@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import Alert from '../../components/Alert.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
-import { api } from '../../api/client.js';
-import { formatDate, formatMoney, formatUsd } from '../../utils/money.js';
+import { api, errorText } from '../../api/client.js';
+import { formatDate, formatDateTime, formatMoney, formatUsd } from '../../utils/money.js';
 import styles from './Admin.module.css';
+import { escrowText, flagText, flagsOf, isPaid, NO_PAYMENT, personText, totalText } from './orderDisplay.js';
 
 // Orders that need an admin (refund needed, payment mismatch), then every
 // order with filters, and one order's history and ledger.
@@ -13,7 +14,7 @@ export default function AdminOrdersPage() {
   useEffect(() => {
     api('/admin/orders/flagged')
       .then((d) => setState({ orders: d.orders }))
-      .catch((err) => setState({ error: err.message }));
+      .catch((err) => setState({ error: errorText(err) }));
   }, []);
 
   return (
@@ -50,15 +51,16 @@ export default function AdminOrdersPage() {
                       {o.orderNumber} <StatusBadge status={o.status} />
                     </td>
                     <td>
-                      {o.buyer?.name}
+                      {personText(o.buyer, 'Unknown buyer').name}
                       <br />
-                      <span className={styles.muted}>{o.buyer?.email}</span>
+                      <span className={styles.muted}>{personText(o.buyer).email}</span>
                     </td>
-                    <td>{o.shop?.name}</td>
-                    <td>{o.charge && o.charge.currency !== 'USD' ? formatMoney(o.charge.totalMinor, o.charge.currency) : formatUsd(o.totalCents)}
+                    <td>{o.shop?.name ?? 'Unknown shop'}</td>
+                    <td>
+                      {totalText(o)}
                       {o.charge?.testRate && <span className={styles.muted}> (TEST RATE)</span>}
                     </td>
-                    <td>{o.flags.map((f) => `${f.type === 'payment_mismatch' ? 'Payment mismatch' : 'Refund needed'}: ${f.reason}`).join(' ')}</td>
+                    <td>{flagsOf(o).map(flagText).join(' ')}</td>
                   </tr>
                 ))}
               </tbody>
@@ -89,10 +91,8 @@ const ESCROW_OPTIONS = [
   ['released', 'Released'],
   ['refunded', 'Refunded'],
 ];
-const ESCROW_LABELS = Object.fromEntries(ESCROW_OPTIONS);
 const FILTER_KEYS = ['status', 'escrow', 'q', 'from', 'to', 'flagged', 'page'];
 
-const money = (o) => (o.charge && o.charge.currency !== 'USD' ? formatMoney(o.charge.totalMinor, o.charge.currency) : formatUsd(o.totalCents));
 
 function AllOrders() {
   const [params, setParams] = useSearchParams();
@@ -106,7 +106,7 @@ function AllOrders() {
     setState((s) => ({ ...s, loading: true }));
     api(`/admin/orders${query ? `?${query}` : ''}`)
       .then((d) => setState(d))
-      .catch((err) => setState({ error: err.message }));
+      .catch((err) => setState({ error: errorText(err) }));
   }, [query]);
 
   const apply = (next) => setParams(Object.fromEntries(Object.entries(next).filter(([k, v]) => v && FILTER_KEYS.includes(k))));
@@ -224,33 +224,27 @@ function AllOrders() {
   );
 }
 
-function escrowCell(o) {
-  const label = ESCROW_LABELS[o.escrow.status] ?? o.escrow.status;
-  if (o.escrow.status === 'held' && o.escrow.autoReleaseAt) return `${label}, releases ${formatDate(o.escrow.autoReleaseAt)}`;
-  if (o.escrow.status === 'released') return `${label} ${formatDate(o.escrow.releasedAt)}${o.escrow.releaseReason === 'buyer_confirmed' ? ' (buyer confirmed)' : o.escrow.releaseReason === 'auto' ? ' (automatic)' : ''}`;
-  return label;
-}
-
 function OrderRow({ order: o, open, onToggle }) {
   return (
     <>
       <tr>
         <td>
           {o.orderNumber} <StatusBadge status={o.status} />
-          {o.flags.length > 0 && <span className={styles.muted}> · needs attention</span>}
+          {flagsOf(o).length > 0 && <span className={styles.muted}> · needs attention</span>}
         </td>
         <td>{formatDate(o.createdAt)}</td>
         <td>
-          {o.buyer?.name}
+          {personText(o.buyer, 'Unknown buyer').name}
           <br />
-          <span className={styles.muted}>{o.buyer?.email}</span>
+          <span className={styles.muted}>{personText(o.buyer).email}</span>
         </td>
-        <td>{o.shop?.name}</td>
+        <td>{o.shop?.name ?? 'Unknown shop'}</td>
         <td>
-          {money(o)}
+          {totalText(o)}
+          {!isPaid(o) && <span className={styles.muted}> · {NO_PAYMENT}</span>}
           {o.charge?.testRate && <span className={styles.muted}> (TEST RATE)</span>}
         </td>
-        <td>{escrowCell(o)}</td>
+        <td>{escrowText(o)}</td>
         <td>
           <button type="button" className="btn btn-secondary" aria-expanded={open} onClick={onToggle}>
             {open ? 'Hide' : 'Details'}
@@ -281,11 +275,14 @@ function OrderDetail({ id }) {
   useEffect(() => {
     api(`/admin/orders/${id}`)
       .then((d) => setState(d))
-      .catch((err) => setState({ error: err.message }));
+      .catch((err) => setState({ error: errorText(err) }));
   }, [id]);
   if (state.loading) return <p role="status">Loading…</p>;
   if (state.error) return <Alert variant="error" title={state.error} />;
-  const { order, ledger } = state;
+  const order = state.order ?? {};
+  const ledger = Array.isArray(state.ledger) ? state.ledger : [];
+  const history = Array.isArray(order.statusHistory) ? order.statusHistory : [];
+  const payment = order.payment ?? {};
   const c = order.charge;
   return (
     <div className={styles.orderDetail}>
@@ -301,20 +298,26 @@ function OrderDetail({ id }) {
             <dt>Seller receives</dt>
             <dd>{formatMoney(c.sellerNetMinor, c.currency)}</dd>
             <dt>Flutterwave fee</dt>
-            <dd>{formatMoney(order.payment.processorFeeMinor, c.currency)} (paid by TICSTO)</dd>
+            <dd>{formatMoney(payment.processorFeeMinor, c.currency)} (paid by TICSTO)</dd>
           </>
         ) : (
           <>
             <dt>Total</dt>
-            <dd>
-              {formatUsd(order.totalCents)} (placed before local-currency payments; no ₦ amounts recorded)
-            </dd>
+            <dd>{formatUsd(order.totalCents)}</dd>
+            <dt>Payment</dt>
+            <dd>{isPaid(order) ? 'Paid (no ₦ amounts recorded)' : `${NO_PAYMENT}. No ₦ amounts recorded for this order.`}</dd>
           </>
         )}
-        {order.payment.flwTransactionId && (
+        {c && !isPaid(order) && (
+          <>
+            <dt>Payment</dt>
+            <dd>{NO_PAYMENT}</dd>
+          </>
+        )}
+        {payment.flwTransactionId && (
           <>
             <dt>Flutterwave transaction</dt>
-            <dd>{order.payment.flwTransactionId}</dd>
+            <dd>{payment.flwTransactionId}</dd>
           </>
         )}
         {order.trackingNote && (
@@ -325,13 +328,17 @@ function OrderDetail({ id }) {
         )}
       </dl>
       <h3>History</h3>
-      <ul>
-        {order.statusHistory.map((h, i) => (
-          <li key={i}>
-            {formatDate(h.at)} {new Date(h.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}: <StatusBadge status={h.status} /> {h.note}
-          </li>
-        ))}
-      </ul>
+      {history.length === 0 ? (
+        <p className={styles.muted}>No history recorded.</p>
+      ) : (
+        <ul>
+          {history.map((h, i) => (
+            <li key={i}>
+              {formatDateTime(h.at) || 'Unknown time'}: <StatusBadge status={h.status} /> {h.note}
+            </li>
+          ))}
+        </ul>
+      )}
       <h3>Ledger</h3>
       {ledger.length === 0 ? (
         <p className={styles.muted}>No money has moved for this order.</p>

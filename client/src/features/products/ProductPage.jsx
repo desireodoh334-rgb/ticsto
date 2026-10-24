@@ -3,7 +3,7 @@ import { useCart } from '../../context/CartContext.jsx';
 import { Link, useParams } from 'react-router';
 import Container from '../../components/layout/Container.jsx';
 import NotFoundPage from '../home/NotFoundPage.jsx';
-import { api } from '../../api/client.js';
+import { api, errorText } from '../../api/client.js';
 import { countryName } from '../../utils/countries.js';
 import { imageUrl } from '../../utils/images.js';
 import { formatUsd } from '../../utils/money.js';
@@ -22,7 +22,7 @@ export default function ProductPage() {
     setSelected(0);
     api(`/products/${encodeURIComponent(id)}`)
       .then((d) => setState({ product: d.product }))
-      .catch((err) => setState({ status: err.status, error: err.message }));
+      .catch((err) => setState({ status: err.status, error: errorText(err) }));
   }, [id]);
 
   if (state.status === 404) return <NotFoundPage />;

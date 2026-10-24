@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import Container from '../../components/layout/Container.jsx';
 import NotFoundPage from '../home/NotFoundPage.jsx';
-import { api } from '../../api/client.js';
+import { api, errorText } from '../../api/client.js';
 import { countryName } from '../../utils/countries.js';
 import ProductCard from '../products/ProductCard.jsx';
 import productStyles from '../products/Products.module.css';
@@ -19,7 +19,7 @@ export default function ShopPage() {
     setProducts(null);
     api(`/shops/${encodeURIComponent(slug)}`)
       .then((data) => setState({ shop: data.shop }))
-      .catch((err) => setState({ status: err.status, error: err.message }));
+      .catch((err) => setState({ status: err.status, error: errorText(err) }));
     api(`/products?shop=${encodeURIComponent(slug)}`)
       .then((data) => setProducts(data.products))
       .catch(() => setProducts([]));

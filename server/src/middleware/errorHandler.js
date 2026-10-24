@@ -1,4 +1,6 @@
-import { env } from '../config/env.js';
+import { HttpError } from '../utils/HttpError.js';
+
+export const SERVER_ERROR_MESSAGE = 'Something went wrong on our side. Please try again in a moment.';
 
 export function notFound(req, res) {
   res.status(404).json({ error: { message: `Not found: ${req.method} ${req.originalUrl}` } });
@@ -17,7 +19,10 @@ export function errorHandler(err, _req, res, _next) {
 
   res.status(status).json({
     error: {
-      message: status >= 500 && env.isProduction ? 'Internal server error' : message,
+      // Unexpected errors are logged above; their text (e.g. "Cannot read
+      // properties of undefined") is never shown to people. HttpErrors
+      // carry messages written for them.
+      message: status >= 500 && !(err instanceof HttpError) ? SERVER_ERROR_MESSAGE : message,
       ...(err.fields && { fields: err.fields }),
       ...(err.quote && { quote: err.quote }),
     },

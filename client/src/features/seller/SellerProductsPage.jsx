@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import Alert from '../../components/Alert.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
-import { api } from '../../api/client.js';
+import { api, errorText } from '../../api/client.js';
 import { imageUrl } from '../../utils/images.js';
 import { formatUsd } from '../../utils/money.js';
 import styles from './Seller.module.css';
@@ -13,7 +13,7 @@ export default function SellerProductsPage() {
   useEffect(() => {
     api('/seller/products')
       .then((d) => setState({ products: d.products }))
-      .catch((err) => setState({ error: err.message }));
+      .catch((err) => setState({ error: errorText(err) }));
   }, []);
 
   return (

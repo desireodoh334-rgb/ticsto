@@ -4,7 +4,7 @@ import Alert from '../../components/Alert.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import Container from '../../components/layout/Container.jsx';
 import OrderActions from '../buyer/OrderActions.jsx';
-import { api } from '../../api/client.js';
+import { api, errorText } from '../../api/client.js';
 import { formatMoney, formatRate, formatUsd } from '../../utils/money.js';
 import styles from './Cart.module.css';
 import { afterVerifyError, RETRY_DELAYS_MS } from './verifyRetry.js';
@@ -71,7 +71,7 @@ export default function CheckoutStatusPage() {
         setTimeout(() => verify(transactionId, attempt + 1), RETRY_DELAYS_MS[attempt]);
         return;
       }
-      if (next === 'error') setState((s) => ({ ...s, loading: false, error: err.message }));
+      if (next === 'error') setState((s) => ({ ...s, loading: false, error: errorText(err) }));
       setResult(next === 'error' ? null : next);
       setPendingTx(next === 'checking' ? transactionId : null);
       setVerifying(false);
@@ -92,7 +92,7 @@ export default function CheckoutStatusPage() {
     if (status === 'cancelled') setResult('cancelled');
     api(path)
       .then((d) => setState({ checkout: d.checkout }))
-      .catch((err) => setState({ error: err.message }));
+      .catch((err) => setState({ error: errorText(err) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checkoutId]);
 
@@ -104,7 +104,7 @@ export default function CheckoutStatusPage() {
       const { link } = await api(`/checkout/${encodeURIComponent(checkoutId)}/pay`, { method: 'POST' });
       window.location.assign(link);
     } catch (err) {
-      setState((s) => ({ ...s, error: err.message }));
+      setState((s) => ({ ...s, error: errorText(err) }));
       setBusy(false);
     }
   }
@@ -115,7 +115,7 @@ export default function CheckoutStatusPage() {
       const d = await api(`/checkout/${encodeURIComponent(checkoutId)}/cancel`, { method: 'POST' });
       setState({ checkout: d.checkout });
     } catch (err) {
-      setState((s) => ({ ...s, error: err.message }));
+      setState((s) => ({ ...s, error: errorText(err) }));
     } finally {
       setBusy(false);
     }

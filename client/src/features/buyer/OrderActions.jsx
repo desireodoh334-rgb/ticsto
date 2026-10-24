@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import Alert from '../../components/Alert.jsx';
 import Field from '../../components/form/Field.jsx';
-import { api } from '../../api/client.js';
+import { api, errorText } from '../../api/client.js';
 import { formatDate, formatDateTime } from '../../utils/money.js';
 import styles from './Account.module.css';
-import { plural } from '../../utils/plural.js';
+import { pluralOr } from '../../utils/plural.js';
 
 const REASONS = [
   { value: 'not_received', label: 'It hasn’t arrived' },
@@ -45,7 +45,7 @@ export default function OrderActions({ order, onChange }) {
       setState({});
       onChange(d.order);
     } catch (err) {
-      setState({ error: err.message, fields: err.fields });
+      setState({ error: errorText(err), fields: err.fields });
     }
   }
 
@@ -59,7 +59,7 @@ export default function OrderActions({ order, onChange }) {
       {mode === 'confirm' && (
         <div className={styles.confirmBox}>
           <p>
-            <strong>Did everything arrive as described?</strong> After you confirm, you have {plural(order.confirmationDisputeHours, 'hour')} to report a problem. Then your payment goes to the
+            <strong>Did everything arrive as described?</strong> After you confirm, you have {pluralOr(order.confirmationDisputeHours, 'hour', 'a short time')} to report a problem. Then your payment goes to the
             seller.
           </p>
           <div className={styles.buttonRow}>
