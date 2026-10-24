@@ -16,6 +16,32 @@ function orderNumber(now = new Date()) {
   return `TIC-${date}-${suffix}`;
 }
 
+// What an order charges, in the buyer's currency at the locked rate. Null for
+// orders placed before local-currency payments existed (step 5), which have
+// no charge; every view must cope with that.
+export function chargeView(o) {
+  const c = o.charge;
+  if (!c?.currency || !Number.isInteger(c.totalMinor)) return null;
+  return {
+    currency: c.currency,
+    fxRate: c.fxRate,
+    testRate: c.fxSource === 'test_fallback',
+    subtotalMinor: c.subtotalMinor,
+    shippingMinor: c.shippingMinor,
+    totalMinor: c.totalMinor,
+    commissionMinor: c.commissionMinor,
+    sellerNetMinor: c.sellerNetMinor,
+  };
+}
+
+// The buyer's view leaves out TICSTO's commission and the seller's net.
+function buyerCharge(o) {
+  const c = chargeView(o);
+  if (!c) return null;
+  const { commissionMinor: _commission, sellerNetMinor: _net, ...buyer } = c;
+  return buyer;
+}
+
 // What the buyer sees about their orders.
 export function buyerOrderView(o) {
   return {
@@ -29,14 +55,7 @@ export function buyerOrderView(o) {
     shippingCents: o.amounts.shippingCents,
     totalCents: o.amounts.totalCents,
     // What the buyer pays, in their currency at the rate locked at checkout
-    charge: {
-      currency: o.charge.currency,
-      fxRate: o.charge.fxRate,
-      testRate: o.charge.fxSource === 'test_fallback',
-      subtotalMinor: o.charge.subtotalMinor,
-      shippingMinor: o.charge.shippingMinor,
-      totalMinor: o.charge.totalMinor,
-    },
+    charge: buyerCharge(o),
     paid: o.payment.status === 'successful',
     shippingAddress: o.shippingAddress,
     reservationExpiresAt: o.reservation.status === 'held' ? o.reservation.expiresAt : undefined,
@@ -59,7 +78,7 @@ function checkoutView(orders) {
     status: paid ? 'paid' : orders.every((o) => o.status === 'pending_payment') ? 'awaiting_payment' : orders[0].status,
     expiresAt: !paid && orders[0].reservation.status === 'held' ? orders[0].reservation.expiresAt : undefined,
     totalCents: orders.reduce((sum, o) => sum + o.amounts.totalCents, 0),
-    charge: { ...checkoutTotals(orders), fxRate: orders[0].charge.fxRate, testRate: orders[0].charge.fxSource === 'test_fallback' },
+    charge: orders.every(chargeView) ? { ...checkoutTotals(orders), fxRate: orders[0].charge.fxRate, testRate: orders[0].charge.fxSource === 'test_fallback' } : null,
     orders: orders.map(buyerOrderView),
   };
 }

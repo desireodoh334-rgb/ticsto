@@ -2,6 +2,7 @@ import { business } from '../config/business.js';
 import { Dispute, Order } from '../models/index.js';
 import { HttpError } from '../utils/HttpError.js';
 import { recordRelease } from './ledger.js';
+import { plural } from '../utils/plural.js';
 
 // Escrow after payment:
 //   paid     escrow held; the seller ships
@@ -57,8 +58,8 @@ async function release(order, now) {
           at: now,
           note:
             reason === 'auto'
-              ? `Released automatically ${business.escrowDays} days after shipping`
-              : `Released ${business.confirmationDisputeHours} hours after the buyer confirmed delivery`,
+              ? `Released automatically ${plural(business.escrowDays, 'day')} after shipping`
+              : `Released ${plural(business.confirmationDisputeHours, 'hour')} after the buyer confirmed delivery`,
         },
       },
     },
@@ -77,7 +78,7 @@ export async function confirmDelivery(orderId, buyerId) {
     { _id: orderId, buyer: buyerId, status: 'shipped', 'escrow.status': 'held' },
     {
       $set: { status: 'delivered', deliveredAt: now, 'escrow.autoReleaseAt': new Date(now.getTime() + business.confirmationDisputeHours * HOUR_MS) },
-      $push: { statusHistory: { status: 'delivered', at: now, by: buyerId, note: `Buyer confirmed delivery; payment released after ${business.confirmationDisputeHours} hours unless a problem is reported` } },
+      $push: { statusHistory: { status: 'delivered', at: now, by: buyerId, note: `Buyer confirmed delivery; payment released after ${plural(business.confirmationDisputeHours, 'hour')} unless a problem is reported` } },
     },
     { returnDocument: 'after' }
   );

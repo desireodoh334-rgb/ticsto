@@ -132,8 +132,7 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 - **Checkout**: needs a signed-in buyer. `POST /api/checkout` creates one order per shop, all sharing one `checkoutId`, so the buyer pays once. Checkout stops (409) if the total differs from what the buyer saw.
 - **Domestic only by default**: the delivery address must be in the shop's country. Set `ALLOW_CROSS_BORDER=true` to allow cross-border orders.
 - **Money** (USD cents, `server/src/services/pricing.js`):
-  - commission is worked out per line on the item price only, with the shop's override first, then the category's, then `COMMISSION_RATE`;
-  - rounding is half up in whole-number arithmetic;
+  - commission is worked out per line on the item price only, with the shop's override first, then the category's, then `COMMISSION_RATE`, rounded half up to a whole cent (full rule under "Commission" below);
   - seller net = items + shipping − commission.
 
 **Stock reservation** (`server/src/services/stock.js`)
@@ -173,7 +172,12 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 - **Seller** (`/seller/orders`, `GET /api/seller/orders`): sees their paid orders (never unpaid or cancelled ones), with the delivery address, what the buyer paid, TICSTO's commission and what they receive. **Mark as shipped** (`POST /api/seller/orders/:id/ship`, optional tracking note up to 300 characters) starts the escrow timer: `ESCROW_DAYS` (default 14) from shipping. Orders flagged `refund_needed` can't be shipped.
 - **Buyer** (order page): **I've received it** (`POST /api/orders/:id/confirm-delivery`) marks the order delivered. The payment is released to the seller `CONFIRMATION_DISPUTE_HOURS` (default 48) after that; until then the buyer can still report a problem. If the buyer confirms in the last 48 hours of the 14 days, release can be up to 48 hours later than the 14-day date. **Report a problem** (`POST /api/orders/:id/dispute`, reason and description) opens a dispute and **freezes escrow**: no early or automatic release until it's resolved. Resolving disputes (refund or release) comes in step 9.
 - **Automatic release**: a job runs every 10 minutes and releases escrow for shipped orders whose `ESCROW_DAYS` have passed, and for delivered orders whose confirmation window has ended (`server/src/services/escrow.js`).
-- **Commission**: 5% (`COMMISSION_RATE`, per-category and per-shop overrides still apply) on the item subtotal only, never on shipping. The seller's net = items + shipping − commission, converted at the rate locked at checkout. TICSTO pays the Flutterwave fee.
+- **Commission** (how the code works; pinned by `server/tests/pricing.test.js`):
+  1. For each order line, US$ cents: line total = unit price × quantity. Shipping is never commissioned.
+  2. Commission for the line = line total × 5% (`COMMISSION_RATE`; a shop or category override replaces it), **rounded half up to a whole cent**, using whole-number arithmetic (the rate is turned into basis points first). Example: $25.50 → 127.5¢ → **128¢**.
+  3. The order's commission is the sum of its lines' commissions. Because each line is rounded, an order with several lines can differ by a cent from rounding the whole subtotal once (two 10¢ lines: 1¢ + 1¢ = 2¢, versus 1¢ on 20¢). This is per line because lines can have different rates.
+  4. Converted at the rate locked at checkout: commission in kobo = commission cents × rate, **rounded half up to a whole kobo**. Items and shipping are converted the same way.
+  5. Seller's net (kobo) = items + shipping − commission, so commission + seller net = what the buyer paid, exactly. TICSTO pays the Flutterwave fee.
 - Every state change is a single conditional database update, so the buyer confirming while the timer fires (or a double click) releases once.
 - **Ledger** (`server/src/services/ledger.js`): every money movement is a balanced double-entry transaction, in the order's currency (kobo for NGN):
 

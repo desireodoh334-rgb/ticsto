@@ -1,5 +1,6 @@
 import { business } from '../config/business.js';
 import { Order, Product } from '../models/index.js';
+import { plural } from '../utils/plural.js';
 
 export class StockError extends Error {
   constructor(productId) {
@@ -55,7 +56,7 @@ export async function releaseExpiredReservations(now = new Date()) {
   ).limit(200);
   let released = 0;
   for (const { _id } of expired) {
-    if (await releaseReservation(_id, `Payment not completed within ${business.stockReservationMinutes} minutes`)) released++;
+    if (await releaseReservation(_id, `Payment not completed within ${plural(business.stockReservationMinutes, 'minute')}`)) released++;
   }
   return released;
 }

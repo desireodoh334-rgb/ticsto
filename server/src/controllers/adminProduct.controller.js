@@ -4,6 +4,7 @@ import { PRODUCT_STATUSES } from '../models/Product.js';
 import { ORDER_FLAG_TYPES } from '../models/Order.js';
 import { Category, Order, Product } from '../models/index.js';
 import { HttpError } from '../utils/HttpError.js';
+import { chargeView } from './checkout.controller.js';
 
 function productId(req) {
   if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Product not found.');
@@ -97,7 +98,7 @@ export async function listFlaggedOrders(_req, res) {
       orderNumber: o.orderNumber,
       status: o.status,
       totalCents: o.amounts.totalCents,
-      charge: o.charge && { currency: o.charge.currency, totalMinor: o.charge.totalMinor, testRate: o.charge.fxSource === 'test_fallback' },
+      charge: chargeView(o),
       buyer: o.buyer && { name: o.buyer.name, email: o.buyer.email },
       shop: o.shop && { name: o.shop.name, slug: o.shop.slug },
       flags: o.flags.filter((f) => !f.resolvedAt).map((f) => ({ type: f.type, reason: f.reason, at: f.at })),

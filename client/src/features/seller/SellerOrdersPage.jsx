@@ -6,6 +6,7 @@ import Field from '../../components/form/Field.jsx';
 import { api } from '../../api/client.js';
 import { formatDate, formatDateTime, formatMoney } from '../../utils/money.js';
 import styles from './Seller.module.css';
+import { plural } from '../../utils/plural.js';
 
 const TABS = [
   { status: 'paid', label: 'To ship' },
@@ -20,7 +21,7 @@ function escrowText(o) {
   if (o.refundHold) return null;
   if (o.status === 'paid') return 'The buyer has paid. TICSTO holds the money until you ship and the order is delivered.';
   if (o.status === 'shipped')
-    return `Payment is released to you on ${formatDate(o.escrow.autoReleaseAt)}. If the buyer confirms delivery sooner, it's released ${o.confirmationDisputeHours} hours after they confirm.`;
+    return `Payment is released to you on ${formatDate(o.escrow.autoReleaseAt)}. If the buyer confirms delivery sooner, it's released ${plural(o.confirmationDisputeHours, 'hour')} after they confirm.`;
   if (o.status === 'delivered')
     return `The buyer confirmed delivery on ${formatDateTime(o.deliveredAt)}. Payment is released to you on ${formatDateTime(o.escrow.autoReleaseAt)}, unless they report a problem before then.`;
   if (o.status === 'completed') return `Payment released on ${formatDate(o.escrow.releasedAt)}. It will be sent to your payout account.`;
@@ -105,18 +106,22 @@ function OrderCard({ order, onChange }) {
             {a.phone}
           </address>
         </div>
-        <dl className={styles.details}>
-          <dt>Buyer paid</dt>
-          <dd>{formatMoney(c.totalMinor, c.currency)}</dd>
-          <dt>TICSTO commission</dt>
-          <dd>−{formatMoney(c.commissionMinor, c.currency)}</dd>
-          <dt>You receive</dt>
-          <dd>
-            <strong>{formatMoney(c.sellerNetMinor, c.currency)}</strong>
-          </dd>
-        </dl>
+        {c ? (
+          <dl className={styles.details}>
+            <dt>Buyer paid</dt>
+            <dd>{formatMoney(c.totalMinor, c.currency)}</dd>
+            <dt>TICSTO commission</dt>
+            <dd>−{formatMoney(c.commissionMinor, c.currency)}</dd>
+            <dt>You receive</dt>
+            <dd>
+              <strong>{formatMoney(c.sellerNetMinor, c.currency)}</strong>
+            </dd>
+          </dl>
+        ) : (
+          <p className={styles.note}>Amounts aren’t available for this order.</p>
+        )}
       </div>
-      {c.testRate && <p className={styles.note}>TEST RATE: this order used the test-mode exchange rate.</p>}
+      {c?.testRate && <p className={styles.note}>TEST RATE: this order used the test-mode exchange rate.</p>}
       {text && <p className={styles.note}>{text}</p>}
       {order.trackingNote && (
         <p className={styles.note}>

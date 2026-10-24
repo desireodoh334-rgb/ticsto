@@ -4,6 +4,7 @@ import { Order } from '../models/index.js';
 import { HttpError } from '../utils/HttpError.js';
 import { recordPayment } from './ledger.js';
 import { claimStockForPaidOrder } from './stock.js';
+import { plural } from '../utils/plural.js';
 
 // Flutterwave redirect checkout, test mode only.
 //
@@ -29,6 +30,7 @@ export function checkoutTotals(orders) {
 // Creates a Flutterwave payment link for an unpaid checkout.
 export async function startPayment(orders, buyer, flutterwave) {
   const now = new Date();
+  if (orders.some((o) => !o.charge?.currency)) throw new HttpError(409, 'This order was placed before online payment was available. Please check out again.');
   if (orders.every((o) => o.payment.status === 'successful')) throw new HttpError(409, 'This order is already paid.');
   if (orders.some((o) => o.status !== 'pending_payment' || o.reservation.status !== 'held' || o.reservation.expiresAt <= now)) {
     throw new HttpError(409, 'Time’s up: this order can no longer be paid. Please check out again.');
@@ -46,7 +48,7 @@ export async function startPayment(orders, buyer, flutterwave) {
     redirect_url: `${env.clientUrl}/checkout/${checkoutId}`,
     payment_options: PAYMENT_OPTIONS,
     customer: { email: buyer.email, name: buyer.name, ...(buyer.phone && { phonenumber: buyer.phone }) },
-    customizations: { title: 'TICSTO', description: `${orders.length} order${orders.length > 1 ? 's' : ''}: ${orders.map((o) => o.orderNumber).join(', ')}` },
+    customizations: { title: 'TICSTO', description: `${plural(orders.length, 'order')}: ${orders.map((o) => o.orderNumber).join(', ')}` },
     meta: { checkoutId },
   });
 
@@ -93,6 +95,7 @@ export async function confirmPayment(transactionId, flutterwave, { checkoutId: e
 
   const orders = await Order.find({ checkoutId }).sort({ _id: 1 });
   if (!orders.length) throw new HttpError(404, 'Order not found.');
+  if (orders.some((o) => !o.charge?.currency)) throw new HttpError(409, 'This order was placed before online payment was available.');
 
   if (tx.status !== 'successful') return { status: tx.status === 'failed' ? 'failed' : 'pending', checkoutId };
 
