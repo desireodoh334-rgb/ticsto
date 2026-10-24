@@ -4,6 +4,7 @@ import Field from '../../components/form/Field.jsx';
 import { api } from '../../api/client.js';
 import { formatDate, formatDateTime } from '../../utils/money.js';
 import styles from './Account.module.css';
+import { plural } from '../../utils/plural.js';
 
 const REASONS = [
   { value: 'not_received', label: 'It hasn’t arrived' },
@@ -58,7 +59,7 @@ export default function OrderActions({ order, onChange }) {
       {mode === 'confirm' && (
         <div className={styles.confirmBox}>
           <p>
-            <strong>Did everything arrive as described?</strong> After you confirm, you have {order.confirmationDisputeHours} hours to report a problem. Then your payment goes to the
+            <strong>Did everything arrive as described?</strong> After you confirm, you have {plural(order.confirmationDisputeHours, 'hour')} to report a problem. Then your payment goes to the
             seller.
           </p>
           <div className={styles.buttonRow}>

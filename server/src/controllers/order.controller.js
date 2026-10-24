@@ -4,23 +4,13 @@ import { LedgerEntry, Order, Shop, User } from '../models/index.js';
 import { ORDER_STATUSES, ESCROW_STATUSES, ORDER_FLAG_TYPES } from '../models/Order.js';
 import { confirmDelivery, markShipped, openDispute } from '../services/escrow.js';
 import { HttpError } from '../utils/HttpError.js';
-import { buyerOrderView } from './checkout.controller.js';
+import { buyerOrderView, chargeView } from './checkout.controller.js';
 
 const orderId = (req) => {
   if (!mongoose.isValidObjectId(req.params.id)) throw new HttpError(404, 'Order not found.');
   return req.params.id;
 };
 const unresolved = (o, type) => o.flags.some((f) => f.type === type && !f.resolvedAt);
-const charge = (o) => ({
-  currency: o.charge.currency,
-  fxRate: o.charge.fxRate,
-  testRate: o.charge.fxSource === 'test_fallback',
-  subtotalMinor: o.charge.subtotalMinor,
-  shippingMinor: o.charge.shippingMinor,
-  totalMinor: o.charge.totalMinor,
-  commissionMinor: o.charge.commissionMinor,
-  sellerNetMinor: o.charge.sellerNetMinor,
-});
 
 // ---- Seller ----
 
@@ -37,7 +27,7 @@ function sellerOrderView(o) {
     items: o.items.map((i) => ({ productId: i.product, title: i.title, image: i.image, unitPriceUsdCents: i.unitPriceUsdCents, qty: i.qty })),
     // Needed to post the parcel
     shippingAddress: o.shippingAddress,
-    charge: charge(o),
+    charge: chargeView(o),
     shippedAt: o.shippedAt,
     trackingNote: o.tracking?.note,
     deliveredAt: o.deliveredAt,
@@ -85,8 +75,8 @@ function adminOrderView(o) {
     buyer: o.buyer && { name: o.buyer.name, email: o.buyer.email },
     shop: o.shop && { name: o.shop.name, slug: o.shop.slug },
     totalCents: o.amounts.totalCents,
-    charge: charge(o),
-    payment: { status: o.payment.status, flwTransactionId: o.payment.flwTransactionId, paidAt: o.payment.paidAt, processorFeeMinor: o.charge.processorFeeMinor },
+    charge: chargeView(o),
+    payment: { status: o.payment.status, flwTransactionId: o.payment.flwTransactionId, paidAt: o.payment.paidAt, processorFeeMinor: o.charge?.processorFeeMinor ?? 0 },
     escrow: { status: o.escrow.status, heldAt: o.escrow.heldAt, autoReleaseAt: o.escrow.autoReleaseAt, frozenAt: o.escrow.frozenAt, releasedAt: o.escrow.releasedAt, releaseReason: o.escrow.releaseReason },
     shippedAt: o.shippedAt,
     trackingNote: o.tracking?.note,

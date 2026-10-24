@@ -5,6 +5,7 @@ import StatusBadge from '../../components/StatusBadge.jsx';
 import { api } from '../../api/client.js';
 import { formatMoney, formatUsd } from '../../utils/money.js';
 import styles from './Account.module.css';
+import { plural } from '../../utils/plural.js';
 
 export default function OrdersPage() {
   const [state, setState] = useState({ loading: true });
@@ -34,7 +35,7 @@ export default function OrdersPage() {
                   {o.orderNumber}
                 </Link>
                 <span className={styles.muted}>
-                  {new Date(o.createdAt).toLocaleDateString()} · {o.shop?.name} · {o.items.reduce((n, i) => n + i.qty, 0)} item(s)
+                  {new Date(o.createdAt).toLocaleDateString()} · {o.shop?.name} · {plural(o.items.reduce((n, i) => n + i.qty, 0), 'item')}
                 </span>
               </div>
               <span className={styles.orderTotal}>{o.charge && o.charge.currency !== 'USD' ? formatMoney(o.charge.totalMinor, o.charge.currency) : formatUsd(o.totalCents)}

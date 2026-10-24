@@ -290,18 +290,27 @@ function OrderDetail({ id }) {
   return (
     <div className={styles.orderDetail}>
       <dl className={styles.details}>
-        <dt>Charged</dt>
-        <dd>
-          {formatMoney(c.totalMinor, c.currency)} at {c.fxRate} {c.currency} per US$1{c.testRate && ' (TEST RATE)'}
-        </dd>
-        <dt>Commission</dt>
-        <dd>{formatMoney(c.commissionMinor, c.currency)}</dd>
-        <dt>Seller receives</dt>
-        <dd>{formatMoney(c.sellerNetMinor, c.currency)}</dd>
-        <dt>Flutterwave fee</dt>
-        <dd>
-          {formatMoney(order.payment.processorFeeMinor, c.currency)} (paid by TICSTO)
-        </dd>
+        {c ? (
+          <>
+            <dt>Charged</dt>
+            <dd>
+              {formatMoney(c.totalMinor, c.currency)} at {c.fxRate} {c.currency} per US$1{c.testRate && ' (TEST RATE)'}
+            </dd>
+            <dt>Commission</dt>
+            <dd>{formatMoney(c.commissionMinor, c.currency)}</dd>
+            <dt>Seller receives</dt>
+            <dd>{formatMoney(c.sellerNetMinor, c.currency)}</dd>
+            <dt>Flutterwave fee</dt>
+            <dd>{formatMoney(order.payment.processorFeeMinor, c.currency)} (paid by TICSTO)</dd>
+          </>
+        ) : (
+          <>
+            <dt>Total</dt>
+            <dd>
+              {formatUsd(order.totalCents)} (placed before local-currency payments; no ₦ amounts recorded)
+            </dd>
+          </>
+        )}
         {order.payment.flwTransactionId && (
           <>
             <dt>Flutterwave transaction</dt>

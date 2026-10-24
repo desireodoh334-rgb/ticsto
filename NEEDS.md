@@ -25,6 +25,7 @@ Status: ⏳ waiting on you · ✅ done · 💤 not needed yet
 | 6.3 | Webhook secret hash: a long random phrase you choose. Enter the same phrase in the Flutterwave dashboard (Settings → Webhooks → Secret hash). The webhook URL itself is set at deployment (step 11), since Flutterwave can't reach localhost. | `FLW_WEBHOOK_HASH` | `server/.env` | ⏳ |
 | 6.4 | Optional, local development only: a fixed exchange rate to use when no Flutterwave key is set, e.g. `1500`. Refused in production. | `FX_MANUAL_NGN_PER_USD` | `server/.env` | 💤 optional |
 | 6.5 | **Before live mode:** choose a dedicated exchange-rate source. Flutterwave's transfer-rates endpoint fails on your test account ("Unable to complete request. Please contact admin") and Flutterwave says it isn't meant for FX. Ask Flutterwave support whether it's enabled for your account in test and live mode. Recommendation: Flutterwave's rate as the main source (it's what you'd actually pay out at) once support enables it, plus a second provider (e.g. Open Exchange Rates or a CBN/NAFEM feed) cross-checked within ±3%; if both fail, the last rate is used for up to 60 minutes, then checkout pauses. Not built yet. | (later, e.g. `FX_BACKUP_API_KEY`) | `server/.env` | ⏳ before live mode |
+| 7.6 | Your call: keep commission rounded **per line** (current), or round **once on each order's item subtotal** (per rate) as you described? The difference is at most half a cent per line (e.g. 1¢ on a 2-line order). Not changed until you decide. | — | answer in chat | ⏳ |
 | 4.6 | After pulling step 4, add the categories once: `npm run seed:categories` in `server/`. | — | your terminal | ⏳ |
 
 ## Later steps
@@ -80,6 +81,7 @@ Approved by you on 2026-10-13. Ask before changing any of these.
 | 7.3 | The buyer can report a problem (opens a dispute) while the payment is still held, whether or not the order has shipped. This freezes escrow. Only opening is built now; resolving (refund or release) is step 9. (Claude's default, 2026-10-23.) |
 | 7.4 | Every money movement is an append-only double-entry ledger transaction in the order's currency at the locked rate. Commission is recognised when escrow is released, not at payment. (Claude's default, 2026-10-23.) |
 | 7.5 | Orders flagged "refund needed" can't be marked shipped. (Claude's default, 2026-10-23.) |
+| 7.6 | Commission rounding (as built since step 5): for each order line, 5% of (price × quantity) in US$ cents, rounded half up to a whole cent; the order's commission is the sum of its lines. Shipping is never commissioned. Then converted at the rate locked at checkout, rounded half up to a whole kobo. Seller's net = what the buyer paid − commission. Lines are rounded separately because they can have different rates, so a multi-line order can differ by up to half a cent per line from rounding the whole subtotal once. (Documented 2026-10-24.) |
 | 6.6 | Refunds are manual for now (Flutterwave dashboard). (2026-10-23) |
 | 4.2 | Changing an approved product's title, description, images or category sends it back to the approval queue; price and stock changes don't. |
 | 4.3 | Product photos: up to 8 images, 5 MB each, JPEG/PNG/WebP. |

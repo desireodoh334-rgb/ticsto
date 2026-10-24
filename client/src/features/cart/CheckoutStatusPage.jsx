@@ -173,7 +173,7 @@ export default function CheckoutStatusPage() {
                 <span>Total</span>
                 <span>{formatUsd(checkout.totalCents)}</span>
               </p>
-              {checkout.charge.currency !== 'USD' && (
+              {checkout.charge && checkout.charge.currency !== 'USD' && (
                 <>
                   <p className={styles.grandRow}>
                     <span>You pay</span>

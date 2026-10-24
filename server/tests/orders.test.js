@@ -293,6 +293,65 @@ describe('disputes freeze escrow', () => {
   });
 });
 
+describe('orders placed before step 6 (no charge recorded)', () => {
+  // As step 5 stored them: US$ amounts only, a "display" estimate, no charge.
+  async function legacyOrder() {
+    const shop = await makeShop('old', 500);
+    const p = await makeProduct(shop, 'Old', 1000);
+    const buyer = await makeUser('old-buyer@example.com');
+    const checkoutId = '11111111-1111-4111-8111-111111111111';
+    const { insertedId } = await Order.collection.insertOne({
+      orderNumber: 'TIC-261015-OLD001',
+      checkoutId,
+      buyer: buyer._id,
+      shop: shop._id,
+      items: [{ product: p._id, title: 'Old', unitPriceUsdCents: 1000, qty: 1, commissionRate: 0.05, commissionCents: 50 }],
+      amounts: { subtotalCents: 1000, shippingCents: 500, totalCents: 1500, commissionRate: 0.05, commissionCents: 50, processorFeeCents: 0, feePayer: 'platform', sellerNetCents: 1450 },
+      display: { currency: 'NGN', rate: 1500, totalMinor: 2_250_000 },
+      shippingAddress: address,
+      payment: { provider: 'flutterwave', txRef: `ticsto-${checkoutId}`, status: 'pending' },
+      reservation: { status: 'held', expiresAt: new Date(Date.now() + 10 * 60_000) },
+      flags: [],
+      status: 'pending_payment',
+      statusHistory: [{ status: 'pending_payment', at: new Date() }],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    return { id: String(insertedId), checkoutId, buyer: await login('old-buyer@example.com') };
+  }
+
+  test('the admin list and details show it instead of failing', async () => {
+    const old = await legacyOrder();
+    await makeUser('admin@example.com', 'admin');
+    const admin = await login('admin@example.com');
+    const list = await request(app).get('/api/admin/orders').set('Cookie', admin);
+    assert.equal(list.status, 200, JSON.stringify(list.body));
+    const [row] = list.body.orders;
+    assert.equal(row.charge, null);
+    assert.equal(row.totalCents, 1500);
+    assert.equal(row.escrow.status, 'pending');
+    assert.equal(row.payment.processorFeeMinor, 0);
+    const detail = await request(app).get(`/api/admin/orders/${old.id}`).set('Cookie', admin);
+    assert.equal(detail.status, 200, JSON.stringify(detail.body));
+    assert.equal(detail.body.order.charge, null);
+    assert.equal((await request(app).get('/api/admin/orders?q=old%20store').set('Cookie', admin)).body.total, 1);
+    assert.equal((await request(app).get('/api/admin/orders/flagged').set('Cookie', admin)).status, 200);
+  });
+
+  test('the buyer’s pages show it, and it can’t be paid', async () => {
+    const old = await legacyOrder();
+    const mine = await request(app).get('/api/orders/mine').set('Cookie', old.buyer);
+    assert.equal(mine.status, 200);
+    assert.equal(mine.body.orders[0].charge, null);
+    const page = await request(app).get(`/api/checkout/${old.checkoutId}`).set('Cookie', old.buyer);
+    assert.equal(page.status, 200);
+    assert.equal(page.body.checkout.charge, null);
+    const pay = await request(app).post(`/api/checkout/${old.checkoutId}/pay`).set('Cookie', old.buyer);
+    assert.equal(pay.status, 409);
+    assert.match(pay.body.error.message, /check out again/);
+  });
+});
+
 describe('admin orders', () => {
   test('lists every order with filters, and shows one order’s ledger', async () => {
     const { buyer, alphaSeller, alpha, beta } = await paidCheckout();
