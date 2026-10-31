@@ -169,7 +169,7 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 
 ## Payouts (Flutterwave Transfers, test mode only)
 
-Backend (`server/src/services/payouts.js`); seller and admin pages come next.
+Backend: `server/src/services/payouts.js`. Pages: **Seller › Payouts** (owed / on the way / paid, payout account with the bank list, payout history) and **Admin › Payouts** (accounts to review, failed or unknown payouts with Retry or settle, runs; each run's page approves or rejects it and shows every transfer attempt and the held sellers).
 
 - **Switch**: nothing is sent unless `PAYOUTS_ENABLED=true` (default `false`). Live Flutterwave keys are refused at startup, as for payments.
 - **Daily run** (from `PAYOUT_RUN_HOUR`, default 9:00 Lagos time; admins can also create one now): each seller's released orders that aren't in a payout yet become **one payout** (sum of their `charge.sellerNetMinor`, at each order's locked rate). Only one run per day, and none while another waits for approval.
@@ -268,5 +268,5 @@ Key decisions:
 - [x] Cart (client-side) and checkout: one order per shop, flat shipping per shop, 15-minute stock reservation, domestic-only setting
 - [x] Flutterwave payments (test mode): NGN at a rate locked at checkout, redirect flow, server-side verification, webhook
 - [x] Orders, escrow and ledger: seller ships, 14-day escrow from shipping, buyer confirms early (paid 48 hours later), disputes freeze escrow, double-entry ledger, admin order list
-- [ ] Payouts: backend done (daily run, admin approval, transfers, status, retries, ledger); seller and admin pages next
+- [x] Payouts (test mode): daily run, admin approval, Flutterwave transfers, status checks, retry rules, ledger, seller and admin pages
 - [ ] Disputes, reviews, listing reports

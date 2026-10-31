@@ -25,6 +25,9 @@ import CheckoutPage from '../features/cart/CheckoutPage.jsx';
 import CheckoutStatusPage from '../features/cart/CheckoutStatusPage.jsx';
 import OrdersPage from '../features/buyer/OrdersPage.jsx';
 import AdminOrdersPage from '../features/admin/AdminOrdersPage.jsx';
+import AdminPayoutsPage from '../features/admin/AdminPayoutsPage.jsx';
+import AdminPayoutRunPage from '../features/admin/AdminPayoutRunPage.jsx';
+import SellerPayoutsPage from '../features/seller/SellerPayoutsPage.jsx';
 import InfoPage from '../features/info/InfoPage.jsx';
 import { INFO_PAGES } from '../features/info/pages.js';
 import RequireAuth from './RequireAuth.jsx';
@@ -73,7 +76,7 @@ export default function AppRoutes() {
               <Route path="products/new" element={<ProductEditorPage />} />
               <Route path="products/:id" element={<ProductEditorPage />} />
               <Route path="orders" element={<SellerOrdersPage />} />
-              <Route path="payouts" element={<AreaShell title="Payouts" step={8} />} />
+              <Route path="payouts" element={<SellerPayoutsPage />} />
             </Route>
           </Route>
         </Route>
@@ -88,7 +91,8 @@ export default function AppRoutes() {
             <Route path="products/:id" element={<AdminProductDetailPage />} />
             <Route path="categories" element={<AdminCategoriesPage />} />
             <Route path="orders" element={<AdminOrdersPage />} />
-            <Route path="payouts" element={<AreaShell title="Payouts" step={8} />} />
+            <Route path="payouts" element={<AdminPayoutsPage />} />
+            <Route path="payouts/runs/:id" element={<AdminPayoutRunPage />} />
             <Route path="disputes" element={<AreaShell title="Disputes" step={9} />} />
             <Route path="reports" element={<AreaShell title="Listing reports" step={9} />} />
           </Route>

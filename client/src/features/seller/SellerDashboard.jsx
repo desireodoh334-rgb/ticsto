@@ -8,8 +8,6 @@ import ApplicationForm from './ApplicationForm.jsx';
 import ShippingForm from './ShippingForm.jsx';
 import styles from './Seller.module.css';
 
-const PAYOUT_METHODS = { bank: 'Bank account', mobile_money: 'Mobile money' };
-
 function formatDate(value) {
   return value ? new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 }
@@ -123,7 +121,13 @@ export default function SellerDashboard() {
         <dl className={styles.details}>
           <dt>Payout account</dt>
           <dd>
-            {PAYOUT_METHODS[shop.payout.method]}, {shop.payout.provider}, ending {shop.payout.accountLast4} ({shop.payout.currency})
+            {shop.payout.provider}, ending {shop.payout.accountLast4} ({shop.payout.currency})
+            {shop.status === 'approved' && shop.payout.needsBank && (
+              <>
+                <br />
+                <Link to="/seller/payouts">Choose your bank from the list</Link> so we can pay you.
+              </>
+            )}
           </dd>
           {shop.referredWithCode && (
             <>
