@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import Alert from '../../components/Alert.jsx';
 import Field from '../../components/form/Field.jsx';
 import { api } from '../../api/client.js';
@@ -13,6 +14,7 @@ const REG_TYPES = 'image/jpeg,image/png,image/webp,application/pdf';
 // resubmitting; its details prefill the form and its files can be kept.
 export default function ApplicationForm({ meta, shop, onSubmitted }) {
   const app = shop?.application;
+  const [params] = useSearchParams();
   const { bind, values, submit, submitting, formError } = useForm({
     shopName: shop?.name ?? '',
     description: shop?.description ?? '',
@@ -28,6 +30,8 @@ export default function ApplicationForm({ meta, shop, onSubmitted }) {
     payoutProvider: shop?.payout?.provider ?? '',
     payoutAccountName: shop?.payout?.accountName ?? '',
     payoutAccountNumber: '',
+    // From a shared link (/seller?ref=TIC-…); only on the first application.
+    referralCode: shop ? '' : (params.get('ref') ?? '').slice(0, 20),
   });
   const [files, setFiles] = useState({});
   const [fileErrors, setFileErrors] = useState({});
@@ -144,6 +148,20 @@ export default function ApplicationForm({ meta, shop, onSubmitted }) {
           onChange={pickFile('businessRegistration')}
         />
       </fieldset>
+
+      {!shop && (
+        <fieldset className={styles.fieldset}>
+          <legend>Referral (optional)</legend>
+          <Field
+            label="Referral code"
+            hint="If another TICSTO seller gave you a code, enter it here. It can’t be added or changed after you apply."
+            autoComplete="off"
+            maxLength={20}
+            placeholder="TIC-XXXXXX"
+            {...bind('referralCode')}
+          />
+        </fieldset>
+      )}
 
       <button type="submit" className="btn btn-primary" disabled={submitting}>
         {submitting ? 'Sending…' : shop ? 'Resubmit application' : 'Submit application'}

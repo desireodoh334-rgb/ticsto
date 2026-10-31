@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { business, PAYOUT_CURRENCIES } from '../config/business.js';
-import { Shop, ShopVerification } from '../models/index.js';
+import { Referral, Shop, ShopVerification } from '../models/index.js';
+import { checkReferralCode, ensureReferralCode, payoutAccountHash, recordReferral } from '../services/referrals.js';
 import { putPrivate, removePrivate } from '../services/privateStorage.js';
 import { encryptString } from '../utils/encryption.js';
 import { detectFileType } from '../utils/fileType.js';
@@ -29,7 +30,7 @@ export function publicShop(shop) {
 
 // What the owner sees about their own shop and application. Document files and
 // the full account number are never included.
-function ownerView(shop, verification) {
+function ownerView(shop, verification, referral) {
   return {
     id: shop.id,
     ...publicShop(shop),
@@ -37,6 +38,10 @@ function ownerView(shop, verification) {
     submittedAt: shop.submittedAt,
     reviewedAt: shop.reviewedAt,
     rejectionReason: shop.status === 'rejected' ? shop.rejectionReason : undefined,
+    // This shop's own code, to share with other sellers (approved shops only)
+    referralCode: shop.status === 'approved' ? shop.referralCode : undefined,
+    // Whether a referral code was given when applying (it can't be changed)
+    referredWithCode: referral ? referral.code : undefined,
     payout: shop.payout && {
       currency: shop.payout.currency,
       method: shop.payout.method,
@@ -111,10 +116,11 @@ export function getMeta(_req, res) {
 }
 
 export async function getMyShop(req, res) {
-  const shop = await Shop.findOne({ owner: req.user.id });
+  let shop = await Shop.findOne({ owner: req.user.id });
   if (!shop) return res.json({ shop: null });
-  const verification = await ShopVerification.findOne({ shop: shop.id });
-  res.json({ shop: ownerView(shop, verification) });
+  shop = await ensureReferralCode(shop); // shops approved before referral codes existed
+  const [verification, referral] = await Promise.all([ShopVerification.findOne({ shop: shop.id }), Referral.findOne({ referredShop: shop.id })]);
+  res.json({ shop: ownerView(shop, verification, referral) });
 }
 
 // Creates the seller application, or resubmits it after a rejection.
@@ -127,6 +133,13 @@ export async function submitApplication(req, res) {
 
   const data = req.body;
   const previous = existing ? await ShopVerification.findOne({ shop: existing.id }) : null;
+
+  // A referral code only counts on the first application; after that it's locked.
+  const alreadyReferred = existing ? await Referral.findOne({ referredShop: existing.id }) : null;
+  const referrer =
+    data.referralCode && !existing && !alreadyReferred
+      ? await checkReferralCode(data.referralCode, { user: req.user, phone: data.phone, accountNumber: data.payoutAccountNumber, governmentIdFile: req.files?.governmentId?.[0]?.buffer })
+      : null;
   // A resubmission may keep the files it already sent.
   const newDocs = await storeUploads(req.files, { requireAll: !previous });
 
@@ -166,6 +179,7 @@ export async function submitApplication(req, res) {
     },
     documents: [...keptDocs, ...newDocs],
     payoutAccountNumberEncrypted: encryptString(data.payoutAccountNumber),
+    payoutAccountHash: payoutAccountHash(data.payoutAccountNumber),
   };
 
   let shop;
@@ -174,6 +188,7 @@ export async function submitApplication(req, res) {
     shop.set({ ...shopFields, slug: await uniqueSlug(data.shopName, shop._id) });
     await shop.save();
     await ShopVerification.findOneAndUpdate({ shop: shop.id }, { ...verificationFields, shop: shop.id }, { upsert: true, runValidators: true });
+    if (referrer) await recordReferral(referrer, shop);
   } catch (err) {
     await Promise.all(newDocs.map((d) => removePrivate(d.storageKey)));
     if (err.code === 11000) {
@@ -185,8 +200,8 @@ export async function submitApplication(req, res) {
   // Replaced files aren't needed any more; don't keep extra copies of IDs.
   await Promise.all(replacedDocs.map((d) => removePrivate(d.storageKey)));
 
-  const verification = await ShopVerification.findOne({ shop: shop.id });
-  res.status(existing ? 200 : 201).json({ shop: ownerView(shop, verification) });
+  const [verification, referral] = await Promise.all([ShopVerification.findOne({ shop: shop.id }), Referral.findOne({ referredShop: shop.id })]);
+  res.status(existing ? 200 : 201).json({ shop: ownerView(shop, verification, referral) });
 }
 
 export async function getPublicShopBySlug(req, res) {
@@ -199,6 +214,6 @@ export async function getPublicShopBySlug(req, res) {
 export async function updateShipping(req, res) {
   req.shop.shippingFeeUsdCents = req.body.shippingFee;
   await req.shop.save();
-  const verification = await ShopVerification.findOne({ shop: req.shop.id });
-  res.json({ shop: ownerView(req.shop, verification) });
+  const [verification, referral] = await Promise.all([ShopVerification.findOne({ shop: req.shop.id }), Referral.findOne({ referredShop: req.shop.id })]);
+  res.json({ shop: ownerView(req.shop, verification, referral) });
 }

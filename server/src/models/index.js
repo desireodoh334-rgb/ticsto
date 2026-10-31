@@ -8,4 +8,5 @@ export { Payout } from './Payout.js';
 export { Dispute } from './Dispute.js';
 export { Review } from './Review.js';
 export { LedgerEntry } from './LedgerEntry.js';
+export { Referral } from './Referral.js';
 export { ListingReport } from './ListingReport.js';

@@ -167,6 +167,14 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 - **Refunds** are manual for now, in the Flutterwave dashboard.
 - **Trying it locally**: set the test keys, place an order, press **Pay now** and use a Flutterwave test card (listed in Flutterwave's docs under "Testing helpers"). The webhook can't reach `localhost`, so locally the return page does the verification; after a "still processing" answer, **Check again** asks Flutterwave once more.
 
+## Referral codes (program step 1 of 2)
+
+- Every approved shop gets a referral code like `TIC-7KQ2MX` (shown on the seller dashboard with a share link `/seller?ref=CODE`). Shops approved earlier get one the next time the seller opens their dashboard.
+- A new seller can enter a code on their **first** application only; it is recorded as a `Referral` and can't be added or changed afterwards (resubmissions keep it).
+- Refused codes: unknown codes, codes of shops that aren't approved, and self-referral: the applicant and the referrer share the user account, email, phone (on the application or the account), payout account number, or the identical government ID photo. Payout account numbers are compared with a keyed hash (`payoutAccountHash`, HMAC with `DATA_ENCRYPTION_KEY`), never in plain text. The message never says which check matched.
+- Admins see who referred a shop (and how many shops it referred) on the shop page, and can cancel a referral with a reason.
+- Earnings (2% of the referred shop's item subtotals for 12 months, paid from TICSTO's commission) come after step 9 (NEEDS.md R.1–R.5).
+
 ## Orders, escrow and ledger
 
 - **Seller** (`/seller/orders`, `GET /api/seller/orders`): sees their paid orders (never unpaid or cancelled ones), with the delivery address, what the buyer paid, TICSTO's commission and what they receive. **Mark as shipped** (`POST /api/seller/orders/:id/ship`, optional tracking note up to 300 characters) starts the escrow timer: `ESCROW_DAYS` (default 14) from shipping. Orders flagged `refund_needed` can't be shipped.

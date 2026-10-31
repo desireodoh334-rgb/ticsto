@@ -26,6 +26,9 @@ const shopVerificationSchema = new mongoose.Schema(
     // Full payout account number, AES-256-GCM encrypted (utils/encryption.js).
     // Used in step 8 to create the Flutterwave beneficiary.
     payoutAccountNumberEncrypted: { type: String, required: true },
+    // secretHash('payout-account', number): finds shops sharing an account
+    // (self-referral check) without decrypting anything.
+    payoutAccountHash: { type: String, index: true },
   },
   { timestamps: true }
 );

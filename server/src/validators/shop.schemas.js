@@ -35,6 +35,14 @@ export const applicationSchema = z
       .string({ error: 'Enter your account number.' })
       .transform((v) => v.replace(/[\s-]/g, ''))
       .pipe(z.string().regex(/^\d{6,20}$/, 'Enter the account number using digits only.')),
+    // Optional: another seller's referral code (only on the first application).
+    referralCode: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .max(20, 'Referral codes look like TIC-7KQ2MX.')
+      .optional()
+      .transform((v) => v || undefined),
   })
   .superRefine((data, ctx) => {
     // Nigerian bank accounts (NUBAN) are exactly 10 digits.
@@ -48,6 +56,14 @@ export const rejectSchema = z.object({
     .string({ error: 'Tell the seller why, so they can fix it.' })
     .trim()
     .min(5, 'Tell the seller why, so they can fix it.')
+    .max(1000, 'Reason must be 1000 characters or fewer.'),
+});
+
+export const cancelReferralSchema = z.object({
+  reason: z
+    .string({ error: 'Say why the referral is cancelled.' })
+    .trim()
+    .min(5, 'Say why the referral is cancelled.')
     .max(1000, 'Reason must be 1000 characters or fewer.'),
 });
 

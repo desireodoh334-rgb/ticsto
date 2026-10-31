@@ -42,6 +42,10 @@ const shopSchema = new mongoose.Schema(
     // null = not set yet; buyers can't check out from the shop until it is.
     shippingFeeUsdCents: { type: Number, min: 0, default: null, validate: { validator: (v) => v === null || Number.isInteger(v), message: 'Shipping fee must be whole cents' } },
 
+    // Code other sellers enter when they apply (referral program). Given to a
+    // shop when it is approved.
+    referralCode: { type: String, trim: true, uppercase: true, unique: true, sparse: true },
+
     // null = use the category rate, then the default in config/business.js
     commissionRateOverride: { type: Number, min: 0, max: 1, default: null },
 
