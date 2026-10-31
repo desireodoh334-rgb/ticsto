@@ -3,6 +3,7 @@ import './config/business.js'; // validates business settings (e.g. SELLER_COUNT
 import { connectDB, disconnectDB } from './config/db.js';
 import { createApp } from './app.js';
 import { startEscrowJob } from './jobs/escrow.js';
+import { startPayoutJob } from './jobs/payouts.js';
 import { startReservationJob } from './jobs/reservations.js';
 import { missingCloudinaryVars } from './services/imageStore.js';
 
@@ -13,6 +14,7 @@ assertPaymentConfig(); // refuses live Flutterwave keys
 if (!env.flutterwave.secretKey) {
   console.warn('[payments] FLW_SECRET_KEY not set in server/.env: payments and NGN rates are unavailable until it is (test key only).');
 }
+console.log(`[payouts] ${env.payoutsEnabled ? 'PAYOUTS_ENABLED=true: approved runs send test transfers' : 'Payouts are off (PAYOUTS_ENABLED=false): nothing is sent'}`);
 if (!env.flutterwave.webhookHash) {
   console.warn('[payments] FLW_WEBHOOK_HASH not set: Flutterwave webhooks will be rejected.');
 }
@@ -31,6 +33,7 @@ const server = app.listen(env.port, () => {
 connectDB(env.mongoUri);
 startReservationJob();
 startEscrowJob();
+startPayoutJob();
 
 async function shutdown(signal) {
   console.log(`[server] ${signal} received, shutting down...`);

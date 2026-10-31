@@ -5,6 +5,7 @@ export { Category } from './Category.js';
 export { Product } from './Product.js';
 export { Order } from './Order.js';
 export { Payout } from './Payout.js';
+export { PayoutRun } from './PayoutRun.js';
 export { Dispute } from './Dispute.js';
 export { Review } from './Review.js';
 export { LedgerEntry } from './LedgerEntry.js';

@@ -37,6 +37,9 @@ export const env = Object.freeze({
   // TEST MODE ONLY: NGN per US$1 used when Flutterwave's rate lookup fails and
   // every Flutterwave key is a test key (see allFlutterwaveKeysAreTest).
   testFallbackNgnRate: Number(process.env.TEST_FALLBACK_NGN_RATE || 1500),
+  // Seller payouts (Flutterwave Transfers, test mode only). Off unless set to
+  // "true": runs can be created and reviewed, but nothing is sent.
+  payoutsEnabled: process.env.PAYOUTS_ENABLED === 'true',
 });
 
 const TEST_PREFIXES = { secretKey: 'FLWSECK_TEST-', publicKey: 'FLWPUBK_TEST-', encryptionKey: 'FLWSECK_TEST' };

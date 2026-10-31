@@ -167,6 +167,32 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 - **Refunds** are manual for now, in the Flutterwave dashboard.
 - **Trying it locally**: set the test keys, place an order, press **Pay now** and use a Flutterwave test card (listed in Flutterwave's docs under "Testing helpers"). The webhook can't reach `localhost`, so locally the return page does the verification; after a "still processing" answer, **Check again** asks Flutterwave once more.
 
+## Payouts (Flutterwave Transfers, test mode only)
+
+Backend (`server/src/services/payouts.js`); seller and admin pages come next.
+
+- **Switch**: nothing is sent unless `PAYOUTS_ENABLED=true` (default `false`). Live Flutterwave keys are refused at startup, as for payments.
+- **Daily run** (from `PAYOUT_RUN_HOUR`, default 9:00 Lagos time; admins can also create one now): each seller's released orders that aren't in a payout yet become **one payout** (sum of their `charge.sellerNetMinor`, at each order's locked rate). Only one run per day, and none while another waits for approval.
+- **Held sellers** (money stays owed, shown in the run): below `PAYOUT_MINIMUM_NGN` (default ₦1,000; carried over), shop not approved (e.g. suspended), no bank chosen from the list yet, payout account changed (waiting for an admin), account name doesn't match. Before a seller's first payout the account holder's name is checked with Flutterwave (`/accounts/resolve`) against the name on their application; a mismatch is held for admin review.
+- **Approval**: an admin approves the run (decision 8.4). Each payout is checked again (shop still approved, same account) and sent with `POST /v3/transfers`. The reference is fixed per attempt (`ticsto-po-<payoutId>-<n>`), so the same attempt can never pay twice. TICSTO pays the transfer fee.
+- **Status**: a job asks Flutterwave about transfers in progress every 5 minutes, and the webhook handles `transfer.completed` (re-fetching the transfer, as for payments).
+  - SUCCESSFUL: paid.
+  - FAILED: back to owed, and **retried automatically once**; a second failure is left for an admin (Retry).
+  - NEW / PENDING: wait. Never retried.
+  - No answer when sending (timeout, 5xx): **unknown**, never retried. An admin checks the reference in the Flutterwave dashboard and settles it as paid or not sent.
+  - Refused by Flutterwave (4xx, e.g. low balance): failed, back to owed, no automatic retry.
+- **Payout accounts**: sellers pick their bank from Flutterwave's list (`GET /api/banks`, cached a day; includes OPay and PalmPay; bank accounts only, decision 8.3). `PUT /api/seller/payout-account` sets or changes it: choosing a bank for the same account number isn't a change, but a new number or bank holds payouts until an admin approves (`POST /api/admin/shops/:id/payout-account/approve`). If the bank list can't be loaded, the application still accepts a typed bank name; the seller then picks from the list before their first payout.
+- **Ledger** (one transaction each, fixed ids):
+
+  | Movement | Debit | Credit |
+  |---|---|---|
+  | Sent (`payout-sent:<payout>:<reference>`) | Owed to seller | In transit |
+  | Paid (`payout-paid:<payout>`) | In transit | Seller paid |
+  | Failed / refused / not sent (`payout-failed:<payout>:<reference>`) | In transit | Owed to seller |
+  | Transfer fee (`transfer-fee:<payout>`) | Flutterwave fees | Buyer payments (Flutterwave balance) |
+
+- **Testing**: transfers in Flutterwave's test mode go to their published test accounts and may stay pending; real-world transfers wait for deployment and your go-ahead (decision 8.9).
+
 ## Referral codes (program step 1 of 2)
 
 - Every approved shop gets a referral code like `TIC-7KQ2MX` (shown on the seller dashboard with a share link `/seller?ref=CODE`). Shops approved earlier get one the next time the seller opens their dashboard.
@@ -223,7 +249,7 @@ Set in `server/.env`, with defaults in `server/src/config/business.js`:
 
 Key decisions:
 
-- Buyers pay TICSTO's account in full; sellers are paid by Flutterwave Transfer when an order's escrow releases (one payout per order).
+- Buyers pay TICSTO's account in full; sellers are paid by Flutterwave Transfer in a daily payout run: one transfer per seller covering all their released orders (decision 8.1).
 - Prices are in USD (stored as integer cents). Nigerian buyers pay in NGN at a rate locked at checkout and stored on the order; sellers are paid at that same locked rate, so TICSTO carries no FX risk.
 - Sellers (via shop approval) and products both go through admin approval.
 - The cart is client-side. No product variants yet.
@@ -242,5 +268,5 @@ Key decisions:
 - [x] Cart (client-side) and checkout: one order per shop, flat shipping per shop, 15-minute stock reservation, domestic-only setting
 - [x] Flutterwave payments (test mode): NGN at a rate locked at checkout, redirect flow, server-side verification, webhook
 - [x] Orders, escrow and ledger: seller ships, 14-day escrow from shipping, buyer confirms early (paid 48 hours later), disputes freeze escrow, double-entry ledger, admin order list
-- [ ] Payouts
+- [ ] Payouts: backend done (daily run, admin approval, transfers, status, retries, ledger); seller and admin pages next
 - [ ] Disputes, reviews, listing reports

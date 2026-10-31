@@ -11,14 +11,16 @@ import sellerProductRoutes from './routes/sellerProduct.routes.js';
 import sellerOrderRoutes from './routes/sellerOrder.routes.js';
 import { cloudinaryStore } from './services/imageStore.js';
 import { checkoutRoutes } from './routes/checkout.routes.js';
+import { payoutRoutes } from './routes/payout.routes.js';
 import { flutterwaveClient } from './services/flutterwave.js';
 import { loadUser } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 
-export function createApp({ authRateLimit, applyRateLimit, checkoutRateLimit, imageStore = cloudinaryStore, flutterwave = flutterwaveClient } = {}) {
+export function createApp({ authRateLimit, applyRateLimit, checkoutRateLimit, imageStore = cloudinaryStore, flutterwave = flutterwaveClient, payoutsEnabled = env.payoutsEnabled } = {}) {
   const app = express();
   app.locals.imageStore = imageStore;
   app.locals.flutterwave = flutterwave;
+  app.locals.payoutsEnabled = payoutsEnabled; // seller payouts (step 8): nothing is sent unless true
 
   app.disable('x-powered-by');
   // credentials: the browser sends the session cookie to the API.
@@ -34,6 +36,7 @@ export function createApp({ authRateLimit, applyRateLimit, checkoutRateLimit, im
   app.use('/api/seller/products', sellerProductRoutes);
   app.use('/api/seller/orders', sellerOrderRoutes);
   app.use('/api', checkoutRoutes({ checkoutRateLimit }));
+  app.use('/api', payoutRoutes());
   app.use('/api/admin', adminRoutes);
 
   app.use(notFound);

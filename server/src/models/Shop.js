@@ -15,6 +15,21 @@ const payoutDetailsSchema = new mongoose.Schema(
     // ShopVerification until step 8 registers it with Flutterwave.
     accountLast4: { type: String, trim: true, match: /^\d{4}$/ },
     flutterwaveBeneficiaryId: { type: String, trim: true },
+    // Flutterwave bank code from the bank list (decision 8.2). Missing for
+    // sellers who typed a bank name before step 8: they pick from the list once.
+    bankCode: { type: String, trim: true },
+    // Payout account checks (decision 8.6):
+    //   unverified   name not checked yet (checked before the first payout)
+    //   verified     Flutterwave's account name matches the seller, or an admin approved it
+    //   name_mismatch Flutterwave's name doesn't match: held for admin review
+    //   changed      the seller changed the account: held until an admin approves it
+    review: {
+      status: { type: String, enum: ['unverified', 'verified', 'name_mismatch', 'changed'], default: 'unverified' },
+      resolvedName: String, // the name Flutterwave has for the account
+      checkedAt: Date,
+      approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      approvedAt: Date,
+    },
   },
   { _id: false }
 );

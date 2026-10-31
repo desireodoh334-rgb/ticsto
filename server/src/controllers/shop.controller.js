@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { business, PAYOUT_CURRENCIES } from '../config/business.js';
 import { Referral, Shop, ShopVerification } from '../models/index.js';
+import { findBank } from '../services/banks.js';
 import { checkReferralCode, ensureReferralCode, payoutAccountHash, recordReferral } from '../services/referrals.js';
 import { putPrivate, removePrivate } from '../services/privateStorage.js';
 import { encryptString } from '../utils/encryption.js';
@@ -48,6 +49,10 @@ function ownerView(shop, verification, referral) {
       provider: shop.payout.provider,
       accountName: shop.payout.accountName,
       accountLast4: shop.payout.accountLast4,
+      bankCode: shop.payout.bankCode ?? null,
+      // Picked from Flutterwave's bank list yet? (needed before the first payout)
+      needsBank: !shop.payout.bankCode,
+      review: shop.payout.review?.status ?? 'unverified',
     },
     application: verification && {
       legalName: verification.legalName,
@@ -134,6 +139,9 @@ export async function submitApplication(req, res) {
   const data = req.body;
   const previous = existing ? await ShopVerification.findOne({ shop: existing.id }) : null;
 
+  const bank = data.bankCode ? await findBank(req.app.locals.flutterwave, data.bankCode) : null;
+  if (data.bankCode && !bank) throw new HttpError(400, 'Please check the highlighted fields.', { bankCode: 'Choose your bank from the list.' });
+
   // A referral code only counts on the first application; after that it's locked.
   const alreadyReferred = existing ? await Referral.findOne({ referredShop: existing.id }) : null;
   const referrer =
@@ -158,8 +166,8 @@ export async function submitApplication(req, res) {
     reviewedAt: undefined,
     payout: {
       currency: PAYOUT_CURRENCIES[data.country],
-      method: data.payoutMethod,
-      provider: data.payoutProvider,
+      method: 'bank',
+      ...(bank ? { bankCode: bank.code, provider: bank.name } : { provider: data.payoutProvider }),
       accountName: data.payoutAccountName,
       accountLast4: data.payoutAccountNumber.slice(-4),
     },

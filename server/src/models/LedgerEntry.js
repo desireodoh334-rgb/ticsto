@@ -13,7 +13,8 @@ export const LEDGER_ACCOUNTS = [
   'buyer_payments', // money received from buyers via Flutterwave
   'escrow', // held on behalf of sellers until release
   'seller_payable', // released, waiting to be paid out
-  'seller_paid', // sent to sellers
+  'payout_in_transit', // sent to Flutterwave, not yet confirmed
+  'seller_paid', // confirmed paid to sellers (money out of TICSTO's Flutterwave balance)
   'platform_revenue', // TICSTO commission
   'processor_fees', // Flutterwave fees
   'fx_adjustments', // unused: the rate is locked at checkout, so TICSTO has no FX difference (decision 6.1)
@@ -27,7 +28,9 @@ export const LEDGER_ENTRY_TYPES = [
   'processor_fee',
   'escrow_release',
   'payout_sent',
+  'payout_paid',
   'payout_failed',
+  'transfer_fee',
   'refund',
   'fx_adjustment',
   'manual_adjustment',
