@@ -171,6 +171,10 @@ const orderSchema = new mongoose.Schema(
     status: { type: String, enum: ORDER_STATUSES, default: 'pending_payment' },
     escrow: { type: escrowSchema, default: () => ({}) },
 
+    // The payout that sent this order's seller net (set when a payout run
+    // includes it; cleared if that run is rejected)
+    payout: { type: mongoose.Schema.Types.ObjectId, ref: 'Payout', default: null },
+
     shippedAt: Date,
     deliveredAt: Date,
     completedAt: Date,
@@ -188,5 +192,6 @@ orderSchema.index({ 'payment.flwTransactionId': 1 });
 orderSchema.index({ 'escrow.status': 1, 'escrow.autoReleaseAt': 1 }); // auto-release job
 orderSchema.index({ 'reservation.status': 1, 'reservation.expiresAt': 1 }); // reservation expiry job
 orderSchema.index({ 'flags.type': 1, 'flags.resolvedAt': 1 });
+orderSchema.index({ shop: 1, 'escrow.status': 1, payout: 1 }); // payout runs
 
 export const Order = mongoose.model('Order', orderSchema);

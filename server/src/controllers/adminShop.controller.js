@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { SHOP_STATUSES } from '../models/Shop.js';
-import { Shop, ShopVerification, User } from '../models/index.js';
+import { Referral, Shop, ShopVerification, User } from '../models/index.js';
+import { cancelReferral, ensureReferralCode } from '../services/referrals.js';
 import { getPrivate } from '../services/privateStorage.js';
 import { HttpError } from '../utils/HttpError.js';
 
@@ -34,11 +35,25 @@ export async function listShops(req, res) {
 export async function getShop(req, res) {
   const shop = await Shop.findById(shopId(req)).populate('owner', 'name email').populate('reviewedBy', 'name');
   if (!shop) throw new HttpError(404, 'Shop not found.');
-  const verification = await ShopVerification.findOne({ shop: shop.id });
+  const [verification, referral, referredCount] = await Promise.all([
+    ShopVerification.findOne({ shop: shop.id }),
+    Referral.findOne({ referredShop: shop.id }).populate('referrerShop', 'name slug'),
+    Referral.countDocuments({ referrerShop: shop.id, status: 'active' }),
+  ]);
 
   res.json({
     shop: {
       ...adminListItem(shop),
+      referralCode: shop.referralCode,
+      referredShopCount: referredCount,
+      referral: referral && {
+        code: referral.code,
+        status: referral.status,
+        createdAt: referral.createdAt,
+        referrer: referral.referrerShop && { id: referral.referrerShop.id, name: referral.referrerShop.name, slug: referral.referrerShop.slug },
+        cancelledAt: referral.cancelledAt,
+        cancelReason: referral.cancelReason,
+      },
       description: shop.description ?? '',
       rejectionReason: shop.rejectionReason,
       reviewedBy: shop.reviewedBy?.name,
@@ -94,6 +109,7 @@ export async function approveShop(req, res) {
 
   // The owner becomes a seller. Admins never apply, so only buyers are promoted.
   await User.updateOne({ _id: shop.owner, role: 'buyer' }, { role: 'seller' });
+  await ensureReferralCode(shop);
   res.json({ shop: { id: shop.id, status: shop.status, reviewedAt: shop.reviewedAt } });
 }
 
@@ -105,4 +121,11 @@ export async function rejectShop(req, res) {
   );
   if (!shop) throw new HttpError(409, 'Only shops waiting for review can be rejected.');
   res.json({ shop: { id: shop.id, status: shop.status, reviewedAt: shop.reviewedAt, rejectionReason: shop.rejectionReason } });
+}
+
+// An admin cancels a referral, e.g. when the two shops turn out to be the same
+// person. The referrer earns nothing from this shop from then on.
+export async function cancelShopReferral(req, res) {
+  const referral = await cancelReferral(shopId(req), req.user.id, req.body.reason);
+  res.json({ referral: { code: referral.code, status: referral.status, cancelledAt: referral.cancelledAt, cancelReason: referral.cancelReason } });
 }

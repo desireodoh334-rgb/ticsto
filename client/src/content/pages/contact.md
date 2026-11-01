@@ -8,3 +8,9 @@
     [link text](/products) or [email us](mailto:support@example.com)
   Leave a blank line between paragraphs.
 -->
+
+## WhatsApp
+
+Message TICSTO support on WhatsApp: [+234 816 053 1622](https://wa.me/2348160531622)
+
+You can also call or text the same number: [+234 816 053 1622](tel:+2348160531622)

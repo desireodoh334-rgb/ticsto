@@ -14,7 +14,9 @@ import { LedgerEntry } from '../models/index.js';
 //   escrow            owed to sellers, not yet released
 //   seller_payable    released to the seller, waiting for the payout (step 8)
 //   platform_revenue  TICSTO's commission
-//   processor_fees    Flutterwave's fee, paid by TICSTO (PROCESSOR_FEE_PAYER=platform)
+//   processor_fees    Flutterwave's fees (payments and transfers), paid by TICSTO
+//   payout_in_transit sent to the seller's bank, not yet confirmed by Flutterwave
+//   seller_paid       confirmed paid to sellers (money out of TICSTO's balance)
 
 const isDuplicate = (err) => err?.code === 11000 || (err?.writeErrors?.length && err.writeErrors.every((e) => (e.code ?? e.err?.code) === 11000));
 
@@ -83,4 +85,54 @@ export async function accountBalances(match = {}) {
     },
   ]);
   return rows.map((r) => ({ account: r._id.account, currency: r._id.currency, balanceMinor: r.balance }));
+}
+
+// ---- Payouts (step 8). Amounts are the payout's (sum of its orders' net). ----
+
+const payoutRefs = (payout, extra = {}) => ({ shop: payout.shop?._id ?? payout.shop, payout: payout._id, currency: payout.currency, ...extra });
+
+// Sent to Flutterwave: owed -> in transit. One per attempt.
+export async function recordPayoutSent(payout, attempt) {
+  await recordTransaction(
+    `payout-sent:${payout._id}:${attempt.reference}`,
+    [
+      { type: 'payout_sent', account: 'seller_payable', direction: 'debit', amountMinor: payout.amountMinor },
+      { type: 'payout_sent', account: 'payout_in_transit', direction: 'credit', amountMinor: payout.amountMinor },
+    ],
+    payoutRefs(payout, { externalRef: attempt.reference, description: `Payout sent (${attempt.reference})` })
+  );
+}
+
+// Flutterwave confirmed it failed, refused it, or an admin confirmed it never
+// arrived: in transit -> owed again.
+export async function recordPayoutReturned(payout, attempt, why) {
+  await recordTransaction(
+    `payout-failed:${payout._id}:${attempt.reference}`,
+    [
+      { type: 'payout_failed', account: 'payout_in_transit', direction: 'debit', amountMinor: payout.amountMinor },
+      { type: 'payout_failed', account: 'seller_payable', direction: 'credit', amountMinor: payout.amountMinor },
+    ],
+    payoutRefs(payout, { externalRef: attempt.reference, description: `Payout not completed (${attempt.reference}): ${why}` })
+  );
+}
+
+// Flutterwave confirmed it arrived: in transit -> paid. TICSTO pays the
+// transfer fee (decision 8.5).
+export async function recordPayoutPaid(payout, attempt, feeMinor = 0) {
+  await recordTransaction(
+    `payout-paid:${payout._id}`,
+    [
+      { type: 'payout_paid', account: 'payout_in_transit', direction: 'debit', amountMinor: payout.amountMinor },
+      { type: 'payout_paid', account: 'seller_paid', direction: 'credit', amountMinor: payout.amountMinor },
+    ],
+    payoutRefs(payout, { externalRef: attempt.flutterwaveTransferId ?? attempt.reference, description: `Payout paid (${attempt.reference})` })
+  );
+  await recordTransaction(
+    `transfer-fee:${payout._id}`,
+    [
+      { type: 'transfer_fee', account: 'processor_fees', direction: 'debit', amountMinor: feeMinor },
+      { type: 'transfer_fee', account: 'buyer_payments', direction: 'credit', amountMinor: feeMinor },
+    ],
+    payoutRefs(payout, { externalRef: attempt.flutterwaveTransferId, description: `Flutterwave transfer fee (${attempt.reference})` })
+  );
 }

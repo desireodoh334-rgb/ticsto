@@ -1,0 +1,39 @@
+import { Router } from 'express';
+import {
+  approveAccount,
+  approveRun,
+  createRunNow,
+  getPayoutRun,
+  listBanks,
+  listPayoutRuns,
+  mySellerPayouts,
+  rejectRun,
+  resolveUnknown,
+  retry,
+  updateMyPayoutAccount,
+} from '../controllers/payout.controller.js';
+import { requireApprovedShop, requireAuth, requireRole } from '../middleware/auth.js';
+import { validateBody } from '../middleware/validate.js';
+import { payoutAccountSchema, rejectRunSchema, resolveSchema } from '../validators/payout.schemas.js';
+
+export function payoutRoutes() {
+  const router = Router();
+  const seller = [requireRole('seller'), requireApprovedShop];
+  const admin = requireRole('admin');
+
+  router.get('/banks', requireAuth, listBanks);
+
+  router.get('/seller/payouts', ...seller, mySellerPayouts);
+  router.put('/seller/payout-account', ...seller, validateBody(payoutAccountSchema), updateMyPayoutAccount);
+
+  router.get('/admin/payouts', admin, listPayoutRuns);
+  router.post('/admin/payouts/runs', admin, createRunNow);
+  router.get('/admin/payouts/runs/:id', admin, getPayoutRun);
+  router.post('/admin/payouts/runs/:id/approve', admin, approveRun);
+  router.post('/admin/payouts/runs/:id/reject', admin, validateBody(rejectRunSchema), rejectRun);
+  router.post('/admin/payouts/:id/retry', admin, retry);
+  router.post('/admin/payouts/:id/resolve', admin, validateBody(resolveSchema), resolveUnknown);
+  router.post('/admin/shops/:id/payout-account/approve', admin, approveAccount);
+
+  return router;
+}

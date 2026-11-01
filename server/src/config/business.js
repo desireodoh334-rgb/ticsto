@@ -76,6 +76,11 @@ export const business = Object.freeze({
   // report a problem; the seller is paid when this window ends.
   confirmationDisputeHours: readNumber('CONFIRMATION_DISPUTE_HOURS', 48, { min: 1, max: 720 }),
 
+  // Payouts (decisions 8.4): one daily run, created from this hour (Lagos
+  // time); sellers owed less than the minimum carry over to the next run.
+  payoutMinimumMinor: readNumber('PAYOUT_MINIMUM_NGN', 1000, { min: 0 }) * 100,
+  payoutRunHour: readNumber('PAYOUT_RUN_HOUR', 9, { min: 0, max: 23 }),
+
   processorFeePayer: readEnum('PROCESSOR_FEE_PAYER', FEE_PAYERS, 'platform'),
 
   // Countries a seller's shop can be based in. Default: Nigeria only.

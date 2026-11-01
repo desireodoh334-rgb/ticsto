@@ -106,6 +106,8 @@ export default function AdminShopDetailPage() {
         </section>
       </div>
 
+      <ReferralSection shop={shop} onChanged={load} />
+
       {shop.status === 'pending' && (
         <section className={styles.review} aria-labelledby="decision">
           <h2 id="decision">Decision</h2>
@@ -131,5 +133,70 @@ export default function AdminShopDetailPage() {
         </section>
       )}
     </>
+  );
+}
+
+// Who referred this shop (referral program), with a way to cancel it, and
+// this shop's own code.
+function ReferralSection({ shop, onChanged }) {
+  const [reason, setReason] = useState('');
+  const [state, setState] = useState({});
+  const r = shop.referral;
+  if (!r && !shop.referralCode) return null;
+
+  async function cancel() {
+    setState({ busy: true });
+    try {
+      await api(`/admin/shops/${shop.id}/referral/cancel`, { method: 'POST', body: { reason } });
+      setState({ done: true });
+      setReason('');
+      onChanged();
+    } catch (err) {
+      setState({ error: errorText(err), fields: err.fields });
+    }
+  }
+
+  return (
+    <section aria-labelledby="referral">
+      <h2 id="referral">Referral</h2>
+      {state.done && <Alert variant="success" title="Referral cancelled. The referrer earns nothing from this shop." />}
+      <dl className={styles.details}>
+        {shop.referralCode && (
+          <>
+            <dt>This shop’s code</dt>
+            <dd>
+              {shop.referralCode} ({shop.referredShopCount ?? 0} shop{shop.referredShopCount === 1 ? '' : 's'} referred)
+            </dd>
+          </>
+        )}
+        {r && (
+          <>
+            <dt>Referred by</dt>
+            <dd>
+              {r.referrer ? <Link to={`/admin/shops/${r.referrer.id}`}>{r.referrer.name}</Link> : 'Unknown shop'} with code {r.code}
+            </dd>
+            <dt>Referral status</dt>
+            <dd>{r.status === 'cancelled' ? `Cancelled${r.cancelReason ? `: ${r.cancelReason}` : ''}` : 'Active'}</dd>
+          </>
+        )}
+      </dl>
+      {r?.status === 'active' && (
+        <div className={styles.reject}>
+          {state.error && !state.fields && <Alert variant="error" title={state.error} />}
+          <Field
+            label="Reason for cancelling the referral"
+            as="textarea"
+            rows={2}
+            hint="For example, the two shops belong to the same person."
+            value={reason}
+            error={state.fields?.reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <button type="button" className="btn btn-secondary" disabled={state.busy} onClick={cancel}>
+            {state.busy ? 'Cancelling…' : 'Cancel referral'}
+          </button>
+        </div>
+      )}
+    </section>
   );
 }

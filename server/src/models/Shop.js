@@ -15,6 +15,21 @@ const payoutDetailsSchema = new mongoose.Schema(
     // ShopVerification until step 8 registers it with Flutterwave.
     accountLast4: { type: String, trim: true, match: /^\d{4}$/ },
     flutterwaveBeneficiaryId: { type: String, trim: true },
+    // Flutterwave bank code from the bank list (decision 8.2). Missing for
+    // sellers who typed a bank name before step 8: they pick from the list once.
+    bankCode: { type: String, trim: true },
+    // Payout account checks (decision 8.6):
+    //   unverified   name not checked yet (checked before the first payout)
+    //   verified     Flutterwave's account name matches the seller, or an admin approved it
+    //   name_mismatch Flutterwave's name doesn't match: held for admin review
+    //   changed      the seller changed the account: held until an admin approves it
+    review: {
+      status: { type: String, enum: ['unverified', 'verified', 'name_mismatch', 'changed'], default: 'unverified' },
+      resolvedName: String, // the name Flutterwave has for the account
+      checkedAt: Date,
+      approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      approvedAt: Date,
+    },
   },
   { _id: false }
 );
@@ -41,6 +56,10 @@ const shopSchema = new mongoose.Schema(
     // One flat shipping fee per order from this shop, in US cents.
     // null = not set yet; buyers can't check out from the shop until it is.
     shippingFeeUsdCents: { type: Number, min: 0, default: null, validate: { validator: (v) => v === null || Number.isInteger(v), message: 'Shipping fee must be whole cents' } },
+
+    // Code other sellers enter when they apply (referral program). Given to a
+    // shop when it is approved.
+    referralCode: { type: String, trim: true, uppercase: true, unique: true, sparse: true },
 
     // null = use the category rate, then the default in config/business.js
     commissionRateOverride: { type: Number, min: 0, max: 1, default: null },

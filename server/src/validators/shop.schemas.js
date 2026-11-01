@@ -28,15 +28,32 @@ export const applicationSchema = z
       .trim()
       .toUpperCase()
       .refine((c) => business.sellerCountries.includes(c), 'TICSTO doesn’t accept sellers from this country yet.'),
-    payoutMethod: z.enum(PAYOUT_METHODS, { error: 'Choose how you want to be paid.' }),
-    payoutProvider: text('Bank or mobile money provider', 80),
+    // Bank accounts only for v1 (decision 8.3). OPay, PalmPay and similar are
+    // in Flutterwave's bank list.
+    payoutMethod: z
+      .enum(PAYOUT_METHODS, { error: 'Choose how you want to be paid.' })
+      .default('bank')
+      .refine((m) => m === 'bank', 'TICSTO pays into bank accounts only for now (OPay, PalmPay and other mobile-money banks are in the bank list).'),
+    // A bank from Flutterwave's list (decision 8.2). When the list can't be
+    // loaded, the bank name can be typed instead and chosen from the list later.
+    bankCode: z.string().trim().max(20).optional().transform((v) => v || undefined),
+    payoutProvider: text('Bank name', 80, { required: false }),
     payoutAccountName: text('Account name', 120),
     payoutAccountNumber: z
       .string({ error: 'Enter your account number.' })
       .transform((v) => v.replace(/[\s-]/g, ''))
       .pipe(z.string().regex(/^\d{6,20}$/, 'Enter the account number using digits only.')),
+    // Optional: another seller's referral code (only on the first application).
+    referralCode: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .max(20, 'Referral codes look like TIC-7KQ2MX.')
+      .optional()
+      .transform((v) => v || undefined),
   })
   .superRefine((data, ctx) => {
+    if (!data.bankCode && !data.payoutProvider) ctx.addIssue({ code: 'custom', path: ['bankCode'], message: 'Choose your bank from the list.' });
     // Nigerian bank accounts (NUBAN) are exactly 10 digits.
     if (data.country === 'NG' && data.payoutMethod === 'bank' && data.payoutAccountNumber.length !== 10) {
       ctx.addIssue({ code: 'custom', path: ['payoutAccountNumber'], message: 'Nigerian bank account numbers have 10 digits.' });
@@ -48,6 +65,14 @@ export const rejectSchema = z.object({
     .string({ error: 'Tell the seller why, so they can fix it.' })
     .trim()
     .min(5, 'Tell the seller why, so they can fix it.')
+    .max(1000, 'Reason must be 1000 characters or fewer.'),
+});
+
+export const cancelReferralSchema = z.object({
+  reason: z
+    .string({ error: 'Say why the referral is cancelled.' })
+    .trim()
+    .min(5, 'Say why the referral is cancelled.')
     .max(1000, 'Reason must be 1000 characters or fewer.'),
 });
 

@@ -4,6 +4,7 @@ import { Order } from '../models/index.js';
 import { publicQuote, quoteCart } from '../services/cart.js';
 import { orderAmounts } from '../services/pricing.js';
 import { chargeAmounts, chargeCurrencyFor, convertMinor, getRate } from '../services/fx.js';
+import { applyTransferStatus } from '../services/payouts.js';
 import { checkoutTotals, confirmPayment, startPayment, webhookHashMatches } from '../services/payments.js';
 import { releaseReservation, reservationExpiry, returnStock, StockError, takeStock } from '../services/stock.js';
 import { HttpError } from '../utils/HttpError.js';
@@ -213,6 +214,7 @@ export async function flutterwaveWebhook(req, res) {
   if (!webhookHashMatches(req.get('verif-hash'))) return res.status(401).json({ error: { message: 'Invalid signature.' } });
   const event = req.body?.event;
   const id = req.body?.data?.id;
+  if (event === 'transfer.completed' && id) return transferWebhook(req, res, id);
   if (event !== 'charge.completed' || !id) return res.status(200).json({ received: true, ignored: true });
   try {
     const result = await confirmPayment(id, req.app.locals.flutterwave);
@@ -223,4 +225,21 @@ export async function flutterwaveWebhook(req, res) {
     if (err.status && err.status < 500) return res.status(200).json({ received: true, ignored: true });
     throw err;
   }
+}
+
+// A seller payout changed status. The transfer is fetched from Flutterwave
+// again; only TICSTO's own payout references are acted on.
+async function transferWebhook(req, res, id) {
+  const flutterwave = req.app.locals.flutterwave;
+  let transfer;
+  try {
+    transfer = await flutterwave.getTransfer(id);
+  } catch (err) {
+    // Flutterwave doesn't know this transfer: acknowledge. No answer: let it retry.
+    if (err.refused) return res.status(200).json({ received: true, ignored: true });
+    throw err;
+  }
+  if (!String(transfer.reference ?? '').startsWith('ticsto-po-')) return res.status(200).json({ received: true, ignored: true });
+  const payout = await applyTransferStatus(transfer, { flutterwave });
+  res.status(200).json({ received: true, ...(payout ? { status: payout.status } : { ignored: true }) });
 }

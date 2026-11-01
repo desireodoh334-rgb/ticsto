@@ -75,6 +75,47 @@ export function fakeFlutterwave({ rate = 1500 } = {}) {
       fake.transactions.set(String(tx.id), tx);
       return tx;
     },
+
+    // Payouts (step 8)
+    banks: [
+      { code: '044', name: 'Access Bank' },
+      { code: '058', name: 'Guaranty Trust Bank' },
+      { code: '100004', name: 'OPay Digital Services (Paycom)' },
+      { code: '100033', name: 'PalmPay' },
+    ],
+    // account number -> name the bank has for it
+    accountNames: new Map(),
+    transfers: new Map(), // id -> transfer
+    transferRequests: [],
+    // What the next createTransfer does: 'ok' | 'refuse' | 'no_answer' | 'fail_now'
+    nextTransfer: [],
+    async getBanks() {
+      return fake.banks;
+    },
+    async resolveAccount({ accountNumber }) {
+      const name = fake.accountNames.get(accountNumber);
+      if (!name) throw Object.assign(new Error('Account not found'), { status: 502, refused: true });
+      return { accountName: name };
+    },
+    async createTransfer(payload) {
+      fake.transferRequests.push(payload);
+      const mode = fake.nextTransfer.shift() ?? 'ok';
+      if (mode === 'refuse') throw Object.assign(new Error('Insufficient balance'), { status: 502, refused: true, providerMessage: 'Insufficient balance' });
+      if (mode === 'no_answer') throw Object.assign(new Error('timeout'), { status: 502, noResponse: true });
+      const id = String(5000 + fake.transfers.size);
+      const transfer = { id, reference: payload.reference, status: mode === 'fail_now' ? 'FAILED' : 'NEW', fee: 26.88, amount: payload.amount, currency: payload.currency };
+      fake.transfers.set(id, transfer);
+      return { id, status: transfer.status, fee: transfer.fee };
+    },
+    async getTransfer(id) {
+      const t = fake.transfers.get(String(id));
+      if (!t) throw Object.assign(new Error('Transfer not found'), { status: 502, refused: true });
+      return { ...t };
+    },
+    // Flutterwave finishing a transfer
+    setTransferStatus(id, status, message) {
+      Object.assign(fake.transfers.get(String(id)), { status, message });
+    },
   };
   return fake;
 }

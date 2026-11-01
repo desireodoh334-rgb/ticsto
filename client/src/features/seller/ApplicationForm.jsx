@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import Alert from '../../components/Alert.jsx';
+import BankSelect, { useBanks } from '../../components/form/BankSelect.jsx';
 import Field from '../../components/form/Field.jsx';
 import { api } from '../../api/client.js';
 import { countryName } from '../../utils/countries.js';
@@ -13,6 +15,8 @@ const REG_TYPES = 'image/jpeg,image/png,image/webp,application/pdf';
 // resubmitting; its details prefill the form and its files can be kept.
 export default function ApplicationForm({ meta, shop, onSubmitted }) {
   const app = shop?.application;
+  const [params] = useSearchParams();
+  const banks = useBanks();
   const { bind, values, submit, submitting, formError } = useForm({
     shopName: shop?.name ?? '',
     description: shop?.description ?? '',
@@ -24,10 +28,12 @@ export default function ApplicationForm({ meta, shop, onSubmitted }) {
     region: app?.address?.region ?? '',
     postalCode: app?.address?.postalCode ?? '',
     country: shop?.country ?? (meta.sellerCountries.length === 1 ? meta.sellerCountries[0].code : ''),
-    payoutMethod: shop?.payout?.method ?? 'bank',
-    payoutProvider: shop?.payout?.provider ?? '',
+    bankCode: shop?.payout?.bankCode ?? '',
+    payoutProvider: shop?.payout?.bankCode ? '' : (shop?.payout?.provider ?? ''),
     payoutAccountName: shop?.payout?.accountName ?? '',
     payoutAccountNumber: '',
+    // From a shared link (/seller?ref=TIC-…); only on the first application.
+    referralCode: shop ? '' : (params.get('ref') ?? '').slice(0, 20),
   });
   const [files, setFiles] = useState({});
   const [fileErrors, setFileErrors] = useState({});
@@ -54,8 +60,6 @@ export default function ApplicationForm({ meta, shop, onSubmitted }) {
     });
     if (result) onSubmitted(result.shop);
   }
-
-  const isBank = values.payoutMethod === 'bank';
 
   return (
     <form onSubmit={onSubmit} noValidate className={styles.form}>
@@ -99,21 +103,28 @@ export default function ApplicationForm({ meta, shop, onSubmitted }) {
         <p className={styles.note}>
           Where TICSTO sends your earnings. We store the account number encrypted and only show its last 4 digits.
         </p>
-        <Field label="Payout method" as="select" required {...bind('payoutMethod')}>
-          <option value="bank">Bank account</option>
-          <option value="mobile_money">Mobile money</option>
-        </Field>
-        <Field label={isBank ? 'Bank name' : 'Mobile money provider'} required {...bind('payoutProvider')} />
+        <p className={styles.note}>Bank accounts only. OPay, PalmPay and other mobile-money banks are in the list.</p>
+        {banks.banks && <BankSelect banks={banks.banks} value={values.bankCode} error={bind('bankCode').error} onChange={(code) => bind('bankCode').onChange({ target: { value: code } })} />}
+        {banks.loading && <p role="status">Loading banks…</p>}
+        {banks.failed && (
+          <Field
+            label="Bank name"
+            hint="We couldn’t load the list of banks. Type your bank’s name; you’ll pick it from the list before your first payout."
+            required
+            {...bind('payoutProvider')}
+            error={bind('payoutProvider').error ?? bind('bankCode').error}
+          />
+        )}
         <Field label="Account name" hint="The name the account is registered under." required {...bind('payoutAccountName')} />
         <Field
-          label={isBank ? 'Account number' : 'Mobile money number'}
+          label="Account number"
           inputMode="numeric"
           autoComplete="off"
           hint={
             shop?.payout?.accountLast4
               ? `Please enter it again. We have the one ending ${shop.payout.accountLast4}.`
-              : isBank && values.country === 'NG'
-                ? '10 digits (NUBAN).'
+              : values.country === 'NG'
+                ? '10 digits (NUBAN). For OPay or PalmPay, usually your phone number without the first 0.'
                 : 'Digits only.'
           }
           required
@@ -144,6 +155,20 @@ export default function ApplicationForm({ meta, shop, onSubmitted }) {
           onChange={pickFile('businessRegistration')}
         />
       </fieldset>
+
+      {!shop && (
+        <fieldset className={styles.fieldset}>
+          <legend>Referral (optional)</legend>
+          <Field
+            label="Referral code"
+            hint="If another TICSTO seller gave you a code, enter it here. It can’t be added or changed after you apply."
+            autoComplete="off"
+            maxLength={20}
+            placeholder="TIC-XXXXXX"
+            {...bind('referralCode')}
+          />
+        </fieldset>
+      )}
 
       <button type="submit" className="btn btn-primary" disabled={submitting}>
         {submitting ? 'Sending…' : shop ? 'Resubmit application' : 'Submit application'}

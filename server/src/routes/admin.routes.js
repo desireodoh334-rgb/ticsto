@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { approveShop, getShop, getShopDocument, listShops, rejectShop } from '../controllers/adminShop.controller.js';
+import { approveShop, cancelShopReferral, getShop, getShopDocument, listShops, rejectShop } from '../controllers/adminShop.controller.js';
 import {
   approveProduct,
   getProductForReview,
@@ -12,7 +12,7 @@ import {
 import { getOrderForAdmin, listAllOrders } from '../controllers/order.controller.js';
 import { requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
-import { rejectSchema } from '../validators/shop.schemas.js';
+import { cancelReferralSchema, rejectSchema } from '../validators/shop.schemas.js';
 import { categoryUpdateSchema } from '../validators/product.schemas.js';
 
 const router = Router();
@@ -25,6 +25,7 @@ router.get('/shops/:id', getShop);
 router.get('/shops/:id/documents/:docId', getShopDocument);
 router.post('/shops/:id/approve', approveShop);
 router.post('/shops/:id/reject', validateBody(rejectSchema), rejectShop);
+router.post('/shops/:id/referral/cancel', validateBody(cancelReferralSchema), cancelShopReferral);
 
 router.get('/products', listProducts);
 router.get('/products/:id', getProductForReview);

@@ -8,8 +8,6 @@ import ApplicationForm from './ApplicationForm.jsx';
 import ShippingForm from './ShippingForm.jsx';
 import styles from './Seller.module.css';
 
-const PAYOUT_METHODS = { bank: 'Bank account', mobile_money: 'Mobile money' };
-
 function formatDate(value) {
   return value ? new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 }
@@ -102,6 +100,7 @@ export default function SellerDashboard() {
           <>
             <ShippingForm shop={shop} onSaved={(updated) => setState((s) => ({ ...s, shop: updated }))} />
             <p>Your shop is live. Add products and send them for review; they appear on TICSTO once approved.</p>
+            {shop.referralCode && <ReferralCode code={shop.referralCode} />}
             <p className={styles.actionsRow}>
               <Link to="/seller/products/new" className="btn btn-primary">
                 Add a product
@@ -122,12 +121,56 @@ export default function SellerDashboard() {
         <dl className={styles.details}>
           <dt>Payout account</dt>
           <dd>
-            {PAYOUT_METHODS[shop.payout.method]}, {shop.payout.provider}, ending {shop.payout.accountLast4} ({shop.payout.currency})
+            {shop.payout.provider}, ending {shop.payout.accountLast4} ({shop.payout.currency})
+            {shop.status === 'approved' && shop.payout.needsBank && (
+              <>
+                <br />
+                <Link to="/seller/payouts">Choose your bank from the list</Link> so we can pay you.
+              </>
+            )}
           </dd>
+          {shop.referredWithCode && (
+            <>
+              <dt>Referral code used</dt>
+              <dd>{shop.referredWithCode}</dd>
+            </>
+          )}
           <dt>Documents sent</dt>
           <dd>{shop.application.documents.map((d) => (d.kind === 'government_id' ? 'Government ID' : 'Business registration')).join(', ')}</dd>
         </dl>
       </section>
     </>
+  );
+}
+
+// The seller's own code to share with other sellers (referral program).
+function ReferralCode({ code }) {
+  const link = `${window.location.origin}/seller?ref=${encodeURIComponent(code)}`;
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+  return (
+    <div className={styles.referral}>
+      <h3 className={styles.sectionTitle}>Your referral code</h3>
+      <p>
+        <strong className={styles.code}>{code}</strong>
+      </p>
+      <p className={styles.note}>
+        Share it with other sellers. They enter it when they apply, or open your link: <span className={styles.link}>{link}</span>
+      </p>
+      <p className={styles.note}>Referral earnings will be shown here once they start.</p>
+      <button type="button" className="btn btn-secondary" onClick={copy}>
+        Copy link
+      </button>
+      <span role="status" className={styles.note}>
+        {copied ? ' Link copied.' : ''}
+      </span>
+    </div>
   );
 }
