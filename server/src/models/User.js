@@ -18,6 +18,11 @@ const userSchema = new mongoose.Schema(
     addresses: [addressSchema],
     emailVerified: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
+
+    // Sign-in tokens carry this number; raising it signs the user out
+    // everywhere (e.g. after `npm run reset-password`).
+    sessionVersion: { type: Number, default: 0, min: 0 },
+    passwordChangedAt: Date,
   },
   {
     timestamps: true,

@@ -1,9 +1,11 @@
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import Alert from '../../components/Alert.jsx';
 import Field from '../../components/form/Field.jsx';
+import PasswordField from '../../components/form/PasswordField.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { safeNextPath } from '../../routes/RequireAuth.jsx';
 import { COUNTRIES } from '../../utils/countries.js';
+import { emailInputProps, normalizeEmail } from '../../utils/email.js';
 import { useForm } from './useForm.js';
 import styles from './AuthForm.module.css';
 
@@ -24,7 +26,7 @@ export default function RegisterPage() {
 
   async function onSubmit(e) {
     e.preventDefault();
-    const created = await submit(register);
+    const created = await submit((fields) => register({ ...fields, email: normalizeEmail(fields.email) }));
     if (created) navigate(next, { replace: true });
   }
 
@@ -39,10 +41,9 @@ export default function RegisterPage() {
           </div>
         )}
         <Field label="Full name" autoComplete="name" required {...bind('name')} />
-        <Field label="Email" type="email" autoComplete="email" required {...bind('email')} />
-        <Field
+        <Field label="Email" {...emailInputProps('email')} required {...bind('email')} />
+        <PasswordField
           label="Password"
-          type="password"
           autoComplete="new-password"
           hint="At least 8 characters. A short phrase is easy to remember."
           required

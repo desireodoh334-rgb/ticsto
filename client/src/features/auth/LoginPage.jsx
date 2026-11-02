@@ -1,8 +1,12 @@
+import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import Alert from '../../components/Alert.jsx';
 import Field from '../../components/form/Field.jsx';
+import PasswordField from '../../components/form/PasswordField.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { safeNextPath } from '../../routes/RequireAuth.jsx';
+import { emailInputProps, normalizeEmail } from '../../utils/email.js';
+import { getRememberedEmail, setRememberedEmail } from '../../utils/rememberEmail.js';
 import { useForm } from './useForm.js';
 import styles from './AuthForm.module.css';
 
@@ -11,14 +15,20 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = safeNextPath(params.get('next'));
-  const { bind, submit, submitting, formError } = useForm({ email: '', password: '' });
+  // Only the email is ever remembered on this device; never the password.
+  const [remembered] = useState(() => getRememberedEmail());
+  const [remember, setRemember] = useState(Boolean(remembered));
+  const { bind, submit, submitting, formError } = useForm({ email: remembered, password: '' });
 
   if (user) return <Navigate to={next} replace />;
 
   async function onSubmit(e) {
     e.preventDefault();
-    const signedIn = await submit(({ email, password }) => login(email, password));
-    if (signedIn) navigate(next, { replace: true });
+    const signedIn = await submit(({ email, password }) => login(normalizeEmail(email), password));
+    if (signedIn) {
+      setRememberedEmail(bind('email').value, remember);
+      navigate(next, { replace: true });
+    }
   }
 
   return (
@@ -31,8 +41,19 @@ export default function LoginPage() {
             <Alert variant="error" title={formError} />
           </div>
         )}
-        <Field label="Email" type="email" autoComplete="email" required {...bind('email')} />
-        <Field label="Password" type="password" autoComplete="current-password" required {...bind('password')} />
+        <Field label="Email" {...emailInputProps('username')} required {...bind('email')} />
+        <PasswordField label="Password" autoComplete="current-password" required {...bind('password')} />
+        <label className={styles.checkbox}>
+          <input
+            type="checkbox"
+            checked={remember}
+            onChange={(e) => {
+              setRemember(e.target.checked);
+              if (!e.target.checked) setRememberedEmail('', false); // forget it right away
+            }}
+          />
+          Remember my email on this device
+        </label>
         <button type="submit" className={`btn btn-primary ${styles.submit}`} disabled={submitting}>
           {submitting ? 'Signing in…' : 'Sign in'}
         </button>

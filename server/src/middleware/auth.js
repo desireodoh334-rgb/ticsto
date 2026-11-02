@@ -2,12 +2,13 @@ import { Shop, User } from '../models/index.js';
 import { HttpError } from '../utils/HttpError.js';
 import { SESSION_COOKIE, verifySession } from '../utils/token.js';
 
-// Sets req.user when the session cookie is valid and the account is active.
+// Sets req.user when the session cookie is valid, the account is active, and
+// the token's session version is current (a password reset raises it).
 export async function loadUser(req, _res, next) {
-  const userId = verifySession(req.cookies?.[SESSION_COOKIE]);
-  if (userId) {
-    const user = await User.findById(userId).catch(() => null);
-    if (user?.isActive) req.user = user;
+  const session = verifySession(req.cookies?.[SESSION_COOKIE]);
+  if (session) {
+    const user = await User.findById(session.userId).catch(() => null);
+    if (user?.isActive && (user.sessionVersion ?? 0) === session.sessionVersion) req.user = user;
   }
   next();
 }

@@ -56,3 +56,44 @@
   stroke-width: 2;
   stroke-linecap: round;
 }
+
+/* Password with a show/hide button inside the field */
+.passwordWrap {
+  position: relative;
+}
+
+.passwordInput {
+  /* room for the 44px button */
+  padding-right: calc(44px + var(--space-2));
+}
+
+.reveal {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  transform: translateY(-50%);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.reveal:hover {
+  color: var(--color-text);
+}
+
+.reveal:focus-visible {
+  outline: 3px solid var(--color-focus-ring);
+  outline-offset: -3px;
+}
+
+.reveal[aria-pressed='true'] {
+  color: var(--color-text);
+}

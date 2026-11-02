@@ -9,6 +9,7 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "create-admin": "node scripts/create-admin.js",
+    "reset-password": "node scripts/reset-password.js",
     "test": "node --test --test-concurrency=1",
     "seed:categories": "node scripts/seed-categories.js"
   },
