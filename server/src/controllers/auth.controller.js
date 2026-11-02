@@ -7,7 +7,7 @@ import { publicUser } from '../utils/publicUser.js';
 const EMAIL_TAKEN = 'An account with this email already exists. Try signing in instead.';
 
 function startSession(res, user) {
-  const { token, expiresAt } = signSession(user.id);
+  const { token, expiresAt } = signSession(user.id, user.sessionVersion);
   res.cookie(SESSION_COOKIE, token, sessionCookieOptions(expiresAt));
 }
 

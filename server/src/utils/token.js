@@ -4,10 +4,11 @@ import { env } from '../config/env.js';
 export const SESSION_COOKIE = 'ticsto_session';
 const ALGORITHM = 'HS256';
 
-// The token only identifies the user. Role and active status are read from the
-// database on every request, so changes apply immediately.
-export function signSession(userId) {
-  const token = jwt.sign({}, env.jwtSecret, {
+// The token only identifies the user and their session version. Role, active
+// status and the current session version are read from the database on every
+// request, so changes apply immediately.
+export function signSession(userId, sessionVersion = 0) {
+  const token = jwt.sign({ sv: sessionVersion }, env.jwtSecret, {
     algorithm: ALGORITHM,
     subject: String(userId),
     expiresIn: env.jwtExpiresIn,
@@ -16,11 +17,13 @@ export function signSession(userId) {
   return { token, expiresAt: new Date(exp * 1000) };
 }
 
-// Returns the user id, or null if the token is missing, invalid or expired.
+// Returns { userId, sessionVersion }, or null if the token is missing, invalid
+// or expired. Tokens from before session versions existed count as version 0.
 export function verifySession(token) {
   if (!token) return null;
   try {
-    return jwt.verify(token, env.jwtSecret, { algorithms: [ALGORITHM] }).sub ?? null;
+    const payload = jwt.verify(token, env.jwtSecret, { algorithms: [ALGORITHM] });
+    return payload.sub ? { userId: payload.sub, sessionVersion: payload.sv ?? 0 } : null;
   } catch {
     return null;
   }
