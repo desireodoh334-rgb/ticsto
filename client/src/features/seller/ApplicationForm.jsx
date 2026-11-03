@@ -5,6 +5,7 @@ import BankSelect, { useBanks } from '../../components/form/BankSelect.jsx';
 import Field from '../../components/form/Field.jsx';
 import { api } from '../../api/client.js';
 import { countryName } from '../../utils/countries.js';
+import { clearReferralCode, getReferralCode, isReferralCode, normalizeReferralCode } from '../../utils/referralCode.js';
 import { useForm } from '../auth/useForm.js';
 import styles from './Seller.module.css';
 
@@ -32,8 +33,9 @@ export default function ApplicationForm({ meta, shop, onSubmitted }) {
     payoutProvider: shop?.payout?.bankCode ? '' : (shop?.payout?.provider ?? ''),
     payoutAccountName: shop?.payout?.accountName ?? '',
     payoutAccountNumber: '',
-    // From a shared link (/seller?ref=TIC-…); only on the first application.
-    referralCode: shop ? '' : (params.get('ref') ?? '').slice(0, 20),
+    // From a shared link (/seller?ref=TIC-…), or saved from one in the last
+    // 30 days; only on the first application.
+    referralCode: shop ? '' : isReferralCode(params.get('ref')) ? normalizeReferralCode(params.get('ref')) : getReferralCode(),
   });
   const [files, setFiles] = useState({});
   const [fileErrors, setFileErrors] = useState({});
@@ -58,7 +60,10 @@ export default function ApplicationForm({ meta, shop, onSubmitted }) {
         throw err;
       }
     });
-    if (result) onSubmitted(result.shop);
+    if (result) {
+      clearReferralCode();
+      onSubmitted(result.shop);
+    }
   }
 
   return (

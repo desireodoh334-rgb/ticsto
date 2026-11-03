@@ -197,7 +197,7 @@ Backend: `server/src/services/payouts.js`. Pages: **Seller › Payouts** (owed /
 
 ## Referral codes (program step 1 of 2)
 
-- Every approved shop gets a referral code like `TIC-7KQ2MX` (shown on the seller dashboard with a share link `/seller?ref=CODE`). Shops approved earlier get one the next time the seller opens their dashboard.
+- Every approved shop gets a referral code like `TIC-7KQ2MX` (shown on the seller dashboard with a share link `/seller?ref=CODE`). A valid code from a link on any page is kept in the browser's `localStorage` for 30 days (code only), so it survives signing up or in, and is cleared once the application is sent. Shops approved earlier get one the next time the seller opens their dashboard.
 - A new seller can enter a code on their **first** application only; it is recorded as a `Referral` and can't be added or changed afterwards (resubmissions keep it).
 - Refused codes: unknown codes, codes of shops that aren't approved, and self-referral: the applicant and the referrer share the user account, email, phone (on the application or the account), payout account number, or the identical government ID photo. Payout account numbers are compared with a keyed hash (`payoutAccountHash`, HMAC with `DATA_ENCRYPTION_KEY`), never in plain text. The message never says which check matched.
 - Admins see who referred a shop (and how many shops it referred) on the shop page, and can cancel a referral with a reason.
