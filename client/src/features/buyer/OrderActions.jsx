@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 import { formatDate, formatDateTime, formatMoney } from '../../utils/money.js';
 import styles from './Account.module.css';
 import { pluralOr } from '../../utils/plural.js';
+import OrderReviews from '../reviews/OrderReviews.jsx';
 
 const REASONS = [
   { value: 'not_received', label: 'It hasn’t arrived' },
@@ -58,6 +59,7 @@ export default function OrderActions({ order, onChange }) {
   return (
     <div className={styles.orderActions}>
       <p className={styles.muted}>{text}</p>
+      {order.status === 'completed' && <OrderReviews orderId={order.id} />}
       {order.status === 'disputed' && (
         <p>
           <Link to={`/orders/${order.id}/dispute`}>See the problem report: messages and photos</Link>

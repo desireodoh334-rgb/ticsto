@@ -11,6 +11,7 @@ export const SELLER_LINKS = [
   { to: '/seller/products', label: 'Products', roles: ['seller'] },
   { to: '/seller/orders', label: 'Orders', roles: ['seller'] },
   { to: '/seller/payouts', label: 'Payouts', roles: ['seller'] },
+  { to: '/seller/reviews', label: 'Reviews', roles: ['seller'] },
 ];
 
 export const ADMIN_LINKS = [
@@ -21,6 +22,7 @@ export const ADMIN_LINKS = [
   { to: '/admin/orders', label: 'Orders' },
   { to: '/admin/payouts', label: 'Payouts' },
   { to: '/admin/disputes', label: 'Disputes' },
+  { to: '/admin/reviews', label: 'Reviews' },
   { to: '/admin/reports', label: 'Listing reports' },
   { to: '/admin/users', label: 'Accounts' },
   { to: '/admin/activity', label: 'Activity' },

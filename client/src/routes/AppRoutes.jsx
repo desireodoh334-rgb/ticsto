@@ -33,6 +33,8 @@ import AdminUserDetailPage from '../features/admin/AdminUserDetailPage.jsx';
 import AdminActivityPage from '../features/admin/AdminActivityPage.jsx';
 import AdminPayoutRunPage from '../features/admin/AdminPayoutRunPage.jsx';
 import SellerPayoutsPage from '../features/seller/SellerPayoutsPage.jsx';
+import SellerReviewsPage from '../features/seller/SellerReviewsPage.jsx';
+import AdminReviewsPage from '../features/admin/AdminReviewsPage.jsx';
 import InfoPage from '../features/info/InfoPage.jsx';
 import { INFO_PAGES } from '../features/info/pages.js';
 import RequireAuth from './RequireAuth.jsx';
@@ -84,6 +86,7 @@ export default function AppRoutes() {
               <Route path="products/:id" element={<ProductEditorPage />} />
               <Route path="orders" element={<SellerOrdersPage />} />
               <Route path="payouts" element={<SellerPayoutsPage />} />
+              <Route path="reviews" element={<SellerReviewsPage />} />
             </Route>
           </Route>
         </Route>
@@ -104,6 +107,7 @@ export default function AppRoutes() {
             <Route path="users/:id" element={<AdminUserDetailPage />} />
             <Route path="activity" element={<AdminActivityPage />} />
             <Route path="disputes" element={<AdminDisputesPage />} />
+            <Route path="reviews" element={<AdminReviewsPage />} />
             <Route path="reports" element={<AreaShell title="Listing reports" step={9} />} />
           </Route>
         </Route>

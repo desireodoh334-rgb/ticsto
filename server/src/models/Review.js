@@ -14,9 +14,16 @@ const reviewSchema = new mongoose.Schema(
     body: { type: String, trim: true, maxlength: 2000 },
 
     status: { type: String, enum: REVIEW_STATUSES, default: 'visible' },
+    editedAt: Date,
+    // Admins hide a review with a reason (decision 9.5); only admins see the reason.
+    hiddenAt: Date,
+    hiddenBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    hiddenReason: { type: String, trim: true, maxlength: 1000 },
+    // One public reply from the seller, editable for 7 days after it's first posted
     sellerReply: {
       body: { type: String, trim: true, maxlength: 1000 },
       at: Date,
+      editedAt: Date,
     },
   },
   { timestamps: true }

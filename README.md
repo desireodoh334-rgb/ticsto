@@ -169,6 +169,13 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 - **Refunds** are manual for now, in the Flutterwave dashboard.
 - **Trying it locally**: set the test keys, place an order, press **Pay now** and use a Flutterwave test card (listed in Flutterwave's docs under "Testing helpers"). The webhook can't reach `localhost`, so locally the return page does the verification; after a "still processing" answer, **Check again** asks Flutterwave once more.
 
+## Reviews
+
+- **Who:** the buyer of a **completed** order, one review per product per order (not for refunded or partly refunded orders), within **90 days** of completion. It's 1–5 stars with optional text (no photos in v1). The buyer can edit it for **30 days**. Written from the order page.
+- **Seller:** one public reply per review, editable for **7 days** (Seller › Reviews).
+- **Admin:** **hide** a review with a typed reason (logged), or show it again (Admin › Reviews, with filters for 1–2 stars and hidden). Hidden reviews leave the ratings; the buyer sees "hidden by TICSTO" and never the reason.
+- **Public:** product and shop pages list visible reviews, newest first, 20 at a time, with the average rating. Reviewers are shown as first name + initial ("Bola A."). Ratings are recalculated whenever a review is written, edited, hidden or shown.
+
 ## Disputes and refunds
 
 - **Taking part:** a buyer's problem report freezes the order's payment (step 7). The buyer, the seller and admins share one page (`/disputes/:id`, or `/orders/:orderId/dispute`):
