@@ -94,6 +94,7 @@ export default function AdminPayoutRunPage() {
                     <br />
                     <span className={styles.muted}>
                       {plural(p.orderCount ?? 0, 'order')}
+                      {p.referralMinor > 0 ? ` · incl. referral credits ${formatMoney(p.referralMinor, p.currency)}` : ''}
                       {p.feeMinor ? ` · fee ${formatMoney(p.feeMinor, p.currency)}` : ''}
                     </span>
                   </td>

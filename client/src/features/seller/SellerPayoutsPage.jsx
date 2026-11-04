@@ -157,6 +157,11 @@ export default function SellerPayoutsPage() {
                 <strong>{formatMoney(p.amountMinor, p.currency)}</strong>
                 <StatusBadge status={p.status === 'paid' ? 'completed' : p.status === 'failed' ? 'disputed' : 'pending'} label={PAYOUT_LABELS[p.status] ?? p.status} />
               </div>
+              {p.referralMinor > 0 && (
+                <p className={styles.note}>
+                  Sales {formatMoney(p.earningsMinor, p.currency)} + referral credits {formatMoney(p.referralMinor, p.currency)}
+                </p>
+              )}
               <p className={styles.note}>
                 {plural(p.orderCount, 'order')} · to {p.bankName} ending {p.accountLast4} · {p.paidAt ? `paid ${formatDate(p.paidAt)}` : `created ${formatDate(p.createdAt)}`}
               </p>

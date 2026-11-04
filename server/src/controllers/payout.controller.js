@@ -3,6 +3,7 @@ import { business } from '../config/business.js';
 import { Payout, PayoutRun, Shop } from '../models/index.js';
 import { bankList } from '../services/banks.js';
 import { approvePayoutAccount, setPayoutAccount } from '../services/payoutAccount.js';
+import { referrerTotals } from '../services/referralCredits.js';
 import { approvePayoutRun, createPayoutRun, rejectPayoutRun, resolveUnknownPayout, retryPayout, sellerPayoutTotals } from '../services/payouts.js';
 import { HttpError } from '../utils/HttpError.js';
 import { logAdminAction } from '../services/adminLog.js';
@@ -29,6 +30,8 @@ function payoutView(p) {
     status: p.status,
     currency: p.currency,
     amountMinor: p.amountMinor,
+    earningsMinor: p.amountMinor - (p.referralMinor ?? 0),
+    referralMinor: p.referralMinor ?? 0,
     feeMinor: p.feeMinor,
     orderCount: p.orders?.length ?? 0,
     bankName: p.bankName,
@@ -161,4 +164,10 @@ export async function approveAccount(req, res) {
   const shop = await approvePayoutAccount(validId(req.params.id, 'Shop'), req.user.id);
   await logAdminAction(req.user, 'payout_account_approved', 'shop', shop._id);
   res.json({ account: payoutAccountView(shop) });
+}
+
+// The referrer's referral totals only (decision R.3): earned, on hold, ready
+// for the next payout, paid, reversed, and how many shops they referred.
+export async function myReferrals(req, res) {
+  res.json({ totals: await referrerTotals(req.shop._id), minimumMinor: business.payoutMinimumMinor });
 }

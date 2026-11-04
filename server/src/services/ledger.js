@@ -89,6 +89,8 @@ export async function accountBalances(match = {}) {
 
 // ---- Payouts (step 8). Amounts are the payout's (sum of its orders' net). ----
 
+// A payout carries the seller's earnings and, separately, referral credits.
+const earningsPart = (payout) => payout.amountMinor - (payout.referralMinor ?? 0);
 const payoutRefs = (payout, extra = {}) => ({ shop: payout.shop?._id ?? payout.shop, payout: payout._id, currency: payout.currency, ...extra });
 
 // Sent to Flutterwave: owed -> in transit. One per attempt.
@@ -96,7 +98,8 @@ export async function recordPayoutSent(payout, attempt) {
   await recordTransaction(
     `payout-sent:${payout._id}:${attempt.reference}`,
     [
-      { type: 'payout_sent', account: 'seller_payable', direction: 'debit', amountMinor: payout.amountMinor },
+      { type: 'payout_sent', account: 'seller_payable', direction: 'debit', amountMinor: earningsPart(payout) },
+      { type: 'payout_sent', account: 'referral_payable', direction: 'debit', amountMinor: payout.referralMinor ?? 0 },
       { type: 'payout_sent', account: 'payout_in_transit', direction: 'credit', amountMinor: payout.amountMinor },
     ],
     payoutRefs(payout, { externalRef: attempt.reference, description: `Payout sent (${attempt.reference})` })
@@ -110,7 +113,8 @@ export async function recordPayoutReturned(payout, attempt, why) {
     `payout-failed:${payout._id}:${attempt.reference}`,
     [
       { type: 'payout_failed', account: 'payout_in_transit', direction: 'debit', amountMinor: payout.amountMinor },
-      { type: 'payout_failed', account: 'seller_payable', direction: 'credit', amountMinor: payout.amountMinor },
+      { type: 'payout_failed', account: 'seller_payable', direction: 'credit', amountMinor: earningsPart(payout) },
+      { type: 'payout_failed', account: 'referral_payable', direction: 'credit', amountMinor: payout.referralMinor ?? 0 },
     ],
     payoutRefs(payout, { externalRef: attempt.reference, description: `Payout not completed (${attempt.reference}): ${why}` })
   );
@@ -204,5 +208,44 @@ export async function recordRefundSent(refund) {
       { type: 'refund_sent', account: 'refunds', direction: 'credit', amountMinor: refund.amountMinor },
     ],
     refundRefs(refund, { externalRef: refund.flutterwaveRef, description: `Refund sent (Flutterwave ${refund.flutterwaveRef})` })
+  );
+}
+
+// ---- Referral credits (decisions R.1–R.5, 9.7). Account: the referrer's shop. ----
+
+// 2% of an order's kept items, credited to the referrer.
+export async function recordReferralCredit(credit) {
+  await recordTransaction(
+    `referral:${credit.order}`,
+    [
+      { type: 'referral_credit', account: 'referral_expense', direction: 'debit', amountMinor: credit.amountMinor },
+      { type: 'referral_credit', account: 'referral_payable', direction: 'credit', amountMinor: credit.amountMinor },
+    ],
+    { order: credit.order, shop: credit.referrerShop, currency: credit.currency, description: 'Referral credit (2% of the item amount)' }
+  );
+}
+
+// A credit reduced or cancelled. Not paid yet: taken off the referral
+// payable. Already paid: the referrer owes it, taken from future payouts.
+export async function recordReferralReversal(credit, amountMinor, key, { alreadyPaid }) {
+  await recordTransaction(
+    `referral-reversal:${credit._id}:${key}`,
+    [
+      { type: 'referral_reversal', account: alreadyPaid ? 'seller_payable' : 'referral_payable', direction: 'debit', amountMinor },
+      { type: 'referral_reversal', account: 'referral_expense', direction: 'credit', amountMinor },
+    ],
+    { order: credit.order, shop: credit.referrerShop, currency: credit.currency, description: `Referral credit reversed (${key})` }
+  );
+}
+
+// Referral credits used to pay back what a referrer owes TICSTO.
+export async function recordReferralRecovery(payout, amountMinor) {
+  await recordTransaction(
+    `referral-recovery:${payout._id}`,
+    [
+      { type: 'referral_recovery', account: 'referral_payable', direction: 'debit', amountMinor },
+      { type: 'referral_recovery', account: 'seller_payable', direction: 'credit', amountMinor },
+    ],
+    { shop: payout.shop, payout: payout._id, currency: payout.currency, description: 'Referral credits used to repay a refund deduction' }
   );
 }

@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { SHOP_STATUSES } from '../models/Shop.js';
 import { Referral, Shop, ShopVerification, User } from '../models/index.js';
 import { cancelReferral, ensureReferralCode } from '../services/referrals.js';
+import { referrerTotals } from '../services/referralCredits.js';
 import { adminActionsFor, logAdminAction } from '../services/adminLog.js';
 import { getPrivate } from '../services/privateStorage.js';
 import { HttpError } from '../utils/HttpError.js';
@@ -42,6 +43,7 @@ export async function getShop(req, res) {
     Referral.countDocuments({ referrerShop: shop.id, status: 'active' }),
     adminActionsFor('shop', shop._id),
   ]);
+  const referralTotals = shop.referralCode ? await referrerTotals(shop._id) : null;
 
   res.json({
     shop: {
@@ -51,6 +53,7 @@ export async function getShop(req, res) {
       suspendReason: shop.suspendReason,
       actions,
       referredShopCount: referredCount,
+      referralTotals,
       referral: referral && {
         code: referral.code,
         status: referral.status,

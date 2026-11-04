@@ -6,6 +6,7 @@ import { HttpError } from '../utils/HttpError.js';
 import { logAdminAction } from './adminLog.js';
 import { recordRefundFromEscrow, recordRelease, recordSettlementRelease } from './ledger.js';
 import { putPrivate, removePrivate } from './privateStorage.js';
+import { creditReferral } from './referralCredits.js';
 import { settle } from './settlement.js';
 
 // Disputes after a buyer reports a problem (escrow frozen, services/escrow.js),
@@ -114,7 +115,10 @@ export async function decideDispute(disputeId, admin, { outcome, refundMinor, re
       },
       { returnDocument: 'after' }
     );
-    if (updated) await recordRelease(updated, { reason: 'dispute_resolved', by });
+    if (updated) {
+      await recordRelease(updated, { reason: 'dispute_resolved', by });
+      await creditReferral(updated);
+    }
   } else {
     const settlement = settle(order.charge, refundAmount);
     const full = outcome === 'refund_full';
@@ -134,7 +138,10 @@ export async function decideDispute(disputeId, admin, { outcome, refundMinor, re
     if (updated) {
       const refund = await Refund.create({ order: order._id, shop: order.shop, buyer: order.buyer, dispute: dispute._id, kind: 'dispute', currency, amountMinor: refundAmount, reason, decidedBy: by });
       await recordRefundFromEscrow(refund, order.orderNumber);
-      if (!full) await recordSettlementRelease(updated, settlement, { reason: 'dispute_resolved' });
+      if (!full) {
+        await recordSettlementRelease(updated, settlement, { reason: 'dispute_resolved' });
+        await creditReferral(updated); // 2% of the items the seller kept
+      }
     }
   }
   if (!updated) throw new HttpError(409, 'The order changed meanwhile. Please reload and try again.');

@@ -12,4 +12,5 @@ export { LedgerEntry } from './LedgerEntry.js';
 export { Referral } from './Referral.js';
 export { AdminAction } from './AdminAction.js';
 export { Refund } from './Refund.js';
+export { ReferralCredit } from './ReferralCredit.js';
 export { ListingReport } from './ListingReport.js';

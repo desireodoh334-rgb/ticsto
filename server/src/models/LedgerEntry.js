@@ -17,6 +17,8 @@ export const LEDGER_ACCOUNTS = [
   'seller_paid', // confirmed paid to sellers (money out of TICSTO's Flutterwave balance)
   'platform_revenue', // TICSTO commission
   'processor_fees', // Flutterwave fees
+  'referral_expense', // referral credits, paid out of TICSTO's commission
+  'referral_payable', // credited to referrers, not yet paid out
   'fx_adjustments', // unused: the rate is locked at checkout, so TICSTO has no FX difference (decision 6.1)
   'refund_payable', // refund decided, owed back to the buyer
   'refunds', // refunds sent to buyers (money out of TICSTO's Flutterwave balance)
@@ -34,6 +36,9 @@ export const LEDGER_ENTRY_TYPES = [
   'transfer_fee',
   'refund',
   'refund_sent',
+  'referral_credit',
+  'referral_reversal',
+  'referral_recovery',
   'unmatched_payment',
   'fx_adjustment',
   'manual_adjustment',

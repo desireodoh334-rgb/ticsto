@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import ApplicationForm from './ApplicationForm.jsx';
 import ShippingForm from './ShippingForm.jsx';
 import styles from './Seller.module.css';
+import { formatMoney } from '../../utils/money.js';
 
 function formatDate(value) {
   return value ? new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
@@ -147,6 +148,43 @@ export default function SellerDashboard() {
   );
 }
 
+// Referral earnings: totals only (decision R.3).
+function ReferralTotals() {
+  const [t, setT] = useState(null);
+  useEffect(() => {
+    api('/seller/referrals')
+      .then((d) => setT(d.totals))
+      .catch(() => setT(null));
+  }, []);
+  return (
+    <>
+      <p className={styles.note}>
+        You earn 2% of the item sales of each seller you refer, for 12 months from the day their shop is approved. Credits are held for 30 days, then paid with your payouts.
+      </p>
+      {t && (
+        <dl className={styles.details}>
+          <dt>Shops referred</dt>
+          <dd>{t.shopsReferred}</dd>
+          <dt>Earned</dt>
+          <dd>{formatMoney(t.earnedMinor, t.currency)}</dd>
+          <dt>On hold (30 days)</dt>
+          <dd>{formatMoney(t.onHoldMinor, t.currency)}</dd>
+          <dt>Ready for your next payout</dt>
+          <dd>{formatMoney(t.readyMinor, t.currency)}</dd>
+          <dt>Paid</dt>
+          <dd>{formatMoney(t.paidMinor, t.currency)}</dd>
+          {t.reversedMinor > 0 && (
+            <>
+              <dt>Reversed (refunds)</dt>
+              <dd>{formatMoney(t.reversedMinor, t.currency)}</dd>
+            </>
+          )}
+        </dl>
+      )}
+    </>
+  );
+}
+
 // The seller's own code to share with other sellers (referral program).
 function ReferralCode({ code }) {
   const link = `${window.location.origin}/seller?ref=${encodeURIComponent(code)}`;
@@ -168,7 +206,7 @@ function ReferralCode({ code }) {
       <p className={styles.note}>
         Share it with other sellers. They enter it when they apply, or open your link: <span className={styles.link}>{link}</span>
       </p>
-      <p className={styles.note}>Referral earnings will be shown here once they start.</p>
+      <ReferralTotals />
       <button type="button" className="btn btn-secondary" onClick={copy}>
         Copy link
       </button>

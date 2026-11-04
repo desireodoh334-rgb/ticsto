@@ -9,6 +9,7 @@ import ActionLog from './ActionLog.jsx';
 import DocumentViewer from './DocumentViewer.jsx';
 import ReasonAction from './ReasonAction.jsx';
 import styles from './Admin.module.css';
+import { formatMoney } from '../../utils/money.js';
 
 const PAYOUT_METHODS = { bank: 'Bank account', mobile_money: 'Mobile money' };
 
@@ -197,6 +198,15 @@ function ReferralSection({ shop, onChanged }) {
             <dd>
               {shop.referralCode} ({shop.referredShopCount ?? 0} shop{shop.referredShopCount === 1 ? '' : 's'} referred)
             </dd>
+            {shop.referralTotals && (
+              <>
+                <dt>Referral credits</dt>
+                <dd>
+                  Earned {formatMoney(shop.referralTotals.earnedMinor, shop.referralTotals.currency)}, paid {formatMoney(shop.referralTotals.paidMinor, shop.referralTotals.currency)}, reversed{' '}
+                  {formatMoney(shop.referralTotals.reversedMinor, shop.referralTotals.currency)}
+                </dd>
+              </>
+            )}
           </>
         )}
         {r && (

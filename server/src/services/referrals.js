@@ -3,6 +3,7 @@ import { Referral, Shop, ShopVerification, User } from '../models/index.js';
 import { decryptString } from '../utils/encryption.js';
 import { HttpError } from '../utils/HttpError.js';
 import { secretHash } from '../utils/secretHash.js';
+import { reverseUnpaidCredits } from './referralCredits.js';
 
 // Referral codes look like TIC-7KQ2MX: no 0/O or 1/I, so they're easy to read out.
 const CODE_CHARS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -73,5 +74,6 @@ export async function cancelReferral(referredShopId, by, reason) {
     { returnDocument: 'after' }
   );
   if (!referral) throw new HttpError(409, 'There is no active referral for this shop.');
+  await reverseUnpaidCredits(referral._id); // decision 9.7: unpaid credits reversed, paid ones stay
   return referral;
 }

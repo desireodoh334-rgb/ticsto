@@ -260,7 +260,21 @@ Backend: `server/src/services/payouts.js`. Pages: **Seller › Payouts** (owed /
 - A new seller can enter a code on their **first** application only; it is recorded as a `Referral` and can't be added or changed afterwards (resubmissions keep it).
 - Refused codes: unknown codes, codes of shops that aren't approved, and self-referral: the applicant and the referrer share the user account, email, phone (on the application or the account), payout account number, or the identical government ID photo. Payout account numbers are compared with a keyed hash (`payoutAccountHash`, HMAC with `DATA_ENCRYPTION_KEY`), never in plain text. The message never says which check matched.
 - Admins see who referred a shop (and how many shops it referred) on the shop page, and can cancel a referral with a reason.
-- Earnings (2% of the referred shop's item subtotals for 12 months, paid from TICSTO's commission) come after step 9 (NEEDS.md R.1–R.5).
+- **Referral credits** (`server/src/services/referralCredits.js`):
+  - **amount:** when an order of a referred shop completes (its payment is released to the seller), the referrer earns **2% of the item amount the seller keeps**. That's after any partial refund, never shipping, rounded half up, at the order's locked rate. It's paid out of TICSTO's commission;
+  - **how long:** credits are earned for **12 months from the day the referred shop was approved**. There's no limit on the number of referrals;
+  - **when paid:** each credit is held **30 days**, then included in the referrer's next daily payout. It goes in the **same transfer** as their own sales, as a separate line, and the **₦1,000 minimum** applies to the total;
+  - **refunds:** a refund on a completed order shrinks or reverses the credit. If the credit was already paid, the referrer owes it back, and it's taken from their next payouts (from their earnings, then their referral credits);
+  - **cancelled referrals:** an admin-cancelled referral earns nothing more, and its unpaid credits are reversed; paid ones stay;
+  - **what referrers see:** totals only, on the seller dashboard: shops referred, earned, on hold, ready, paid, reversed (`GET /api/seller/referrals`). Admins see the same totals on the shop page.
+- **Ledger:**
+
+  | Movement | Debit | Credit |
+  |---|---|---|
+  | Credit (`referral:<order>`) | Referral expense | Referral payable (referrer's shop) |
+  | Reversal, not yet paid | Referral payable | Referral expense |
+  | Reversal, already paid | Owed to seller (referrer owes it) | Referral expense |
+  | Paid in a payout | Referral payable (as part of "sent") | In transit |
 
 ## Orders, escrow and ledger
 

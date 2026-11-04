@@ -2,6 +2,7 @@ import { business } from '../config/business.js';
 import { Dispute, Order } from '../models/index.js';
 import { HttpError } from '../utils/HttpError.js';
 import { recordRelease } from './ledger.js';
+import { creditReferral } from './referralCredits.js';
 import { plural } from '../utils/plural.js';
 
 // Escrow after payment:
@@ -65,7 +66,10 @@ async function release(order, now) {
     },
     { returnDocument: 'after' }
   );
-  if (released) await recordRelease(released, { reason });
+  if (released) {
+    await recordRelease(released, { reason });
+    await creditReferral(released);
+  }
   return released;
 }
 

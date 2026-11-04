@@ -6,6 +6,7 @@ import {
   getPayoutRun,
   listBanks,
   listPayoutRuns,
+  myReferrals,
   mySellerPayouts,
   rejectRun,
   resolveUnknown,
@@ -25,6 +26,7 @@ export function payoutRoutes() {
 
   // Suspended sellers can still see what they're owed (money stays owed, 8.7).
   router.get('/seller/payouts', requireRole('seller'), requireApprovedOrSuspendedShop, mySellerPayouts);
+  router.get('/seller/referrals', requireRole('seller'), requireApprovedOrSuspendedShop, myReferrals);
   router.put('/seller/payout-account', ...seller, validateBody(payoutAccountSchema), updateMyPayoutAccount);
 
   router.get('/admin/payouts', admin, listPayoutRuns);

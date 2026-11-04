@@ -2,6 +2,7 @@ import { Order, Payout, Refund } from '../models/index.js';
 import { HttpError } from '../utils/HttpError.js';
 import { logAdminAction } from './adminLog.js';
 import { accountBalances, recordRefundAfterCompletion, recordRefundFromEscrow, recordRefundSent, recordUnmatchedRefund } from './ledger.js';
+import { adjustReferralCredit } from './referralCredits.js';
 import { currentSettlement, settle } from './settlement.js';
 
 // Recording refunds (decisions 9.3, 9.4). The money itself is sent by an admin
@@ -18,8 +19,9 @@ const money = (minor, currency) => new Intl.NumberFormat('en-NG', { style: 'curr
 export async function sellerAvailableMinor(shopId, currency) {
   const [balance] = await accountBalances({ shop: shopId, account: 'seller_payable', currency });
   const owed = balance ? 0 - balance.balanceMinor : 0;
-  const pending = await Payout.find({ shop: shopId, currency, status: { $in: ['awaiting_approval', 'failed'] } }, { amountMinor: 1 });
-  return owed - pending.reduce((n, p) => n + p.amountMinor, 0);
+  const pending = await Payout.find({ shop: shopId, currency, status: { $in: ['awaiting_approval', 'failed'] } }, { amountMinor: 1, referralMinor: 1 });
+  // Only the earnings part of a payout comes from "owed"; referral credits have their own account.
+  return owed - pending.reduce((n, p) => n + p.amountMinor - (p.referralMinor ?? 0), 0);
 }
 
 const amountError = (message) => new HttpError(400, 'Please check the highlighted fields.', { amountMinor: message });
@@ -94,7 +96,7 @@ async function refundAfterCompletion(order, admin, { amountMinor, reason, confir
   if (!updated) throw new HttpError(409, 'The order changed meanwhile. Please reload and try again.');
   const refund = await Refund.create({ order: order._id, shop: order.shop, buyer: order.buyer, kind: 'after_completion', currency, amountMinor, reason, decidedBy: admin._id ?? admin });
   await recordRefundAfterCompletion(refund, order.orderNumber, { sellerMinor, commissionMinor });
-  // Referral credits on this order are reversed here once they exist (step 9, referral credits).
+  await adjustReferralCredit(updated, refund._id); // the 2% follows the items kept
   return refund;
 }
 
