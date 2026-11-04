@@ -9,6 +9,7 @@ import { imageUrl } from '../../utils/images.js';
 import { formatUsd } from '../../utils/money.js';
 import styles from './Products.module.css';
 import ReviewList from '../reviews/ReviewList.jsx';
+import ReportListing from './ReportListing.jsx';
 
 export default function ProductPage() {
   const { id } = useParams();
@@ -110,6 +111,7 @@ export default function ProductPage() {
           </article>
         )}
         {state.product && <ReviewList path={`/products/${state.product.id}/reviews`} />}
+        {state.product && <ReportListing productId={state.product.id} />}
       </div>
     </Container>
   );

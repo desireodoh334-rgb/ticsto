@@ -176,6 +176,17 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 - **Admin:** **hide** a review with a typed reason (logged), or show it again (Admin › Reviews, with filters for 1–2 stars and hidden). Hidden reviews leave the ratings; the buyer sees "hidden by TICSTO" and never the reason.
 - **Public:** product and shop pages list visible reviews, newest first, 20 at a time, with the average rating. Reviewers are shown as first name + initial ("Bola A."). Ratings are recalculated whenever a review is written, edited, hidden or shown.
 
+## Listing reports
+
+- **Reporting:** signed-in users can **report a listing** from its product page, choosing a reason with optional details.
+  - one open report per user per product, and at most 10 reports a day;
+  - sellers can't report their own listings;
+  - the reporter only sees "Thanks, we'll review it".
+- **Nothing is hidden automatically.** Admin › Listing reports shows products with open reports, most-reported first, with each report's details.
+- **Admin decisions** (reason required, logged):
+  - **dismiss**: nothing changes for the listing;
+  - **take action**: the product goes back to the seller as "changes needed", with the reason they see. Optionally the shop is suspended too.
+
 ## Disputes and refunds
 
 - **Taking part:** a buyer's problem report freezes the order's payment (step 7). The buyer, the seller and admins share one page (`/disputes/:id`, or `/orders/:orderId/dispute`):

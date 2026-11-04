@@ -261,3 +261,15 @@
 .shippingNote {
   color: var(--color-text-muted);
 }
+
+.reportLine {
+  margin-top: var(--space-6);
+}
+
+.reportForm {
+  max-width: 520px;
+  margin-top: var(--space-6);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
