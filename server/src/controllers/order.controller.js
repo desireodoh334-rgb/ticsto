@@ -1,6 +1,6 @@
 import { business } from '../config/business.js';
 import mongoose from 'mongoose';
-import { LedgerEntry, Order, Shop, User } from '../models/index.js';
+import { Dispute, LedgerEntry, Order, Refund, Shop, User } from '../models/index.js';
 import { ORDER_STATUSES, ESCROW_STATUSES, ORDER_FLAG_TYPES } from '../models/Order.js';
 import { confirmDelivery, markShipped, openDispute } from '../services/escrow.js';
 import { HttpError } from '../utils/HttpError.js';
@@ -35,6 +35,8 @@ function sellerOrderView(o) {
     confirmationDisputeHours: business.confirmationDisputeHours,
     escrow: { status: o.escrow.status, autoReleaseAt: o.escrow.autoReleaseAt, releasedAt: o.escrow.releasedAt, releaseReason: o.escrow.releaseReason },
     refundHold: unresolved(o, 'refund_needed'),
+    // After a refund: what the seller keeps (refund + commission + net = total)
+    settlement: o.settlement?.sellerNetMinor != null ? { refundMinor: o.settlement.refundMinor, commissionMinor: o.settlement.commissionMinor, sellerNetMinor: o.settlement.sellerNetMinor } : null,
   };
 }
 
@@ -99,7 +101,7 @@ export function adminOrderView(o) {
     trackingNote: o.tracking?.note,
     flags: list(o.flags)
       .filter((f) => f && !f.resolvedAt)
-      .map((f) => ({ type: f.type, reason: f.reason, at: f.at })),
+      .map((f) => ({ id: f._id ? String(f._id) : undefined, type: f.type, reason: f.reason, at: f.at, amountMinor: num(f.amountMinor), currency: f.currency })),
   };
 }
 
@@ -141,10 +143,17 @@ export async function listAllOrders(req, res) {
 export async function getOrderForAdmin(req, res) {
   const order = await Order.findById(orderId(req)).populate('buyer', 'name email').populate('shop', 'name slug');
   if (!order) throw new HttpError(404, 'Order not found.');
-  const ledger = await LedgerEntry.find({ order: order._id }).sort({ createdAt: 1, _id: 1 });
+  const [ledger, refunds, disputes] = await Promise.all([
+    LedgerEntry.find({ order: order._id }).sort({ createdAt: 1, _id: 1 }),
+    Refund.find({ order: order._id }).sort({ createdAt: 1 }),
+    Dispute.find({ order: order._id }, { status: 1, isOpen: 1, createdAt: 1, 'resolution.outcome': 1 }).sort({ createdAt: 1 }),
+  ]);
   res.json({
+    refunds: refunds.map((r) => ({ id: r.id, kind: r.kind, status: r.status, currency: r.currency, amountMinor: r.amountMinor, reason: r.reason, flutterwaveRef: r.flutterwaveRef, createdAt: r.createdAt, sentAt: r.sentAt })),
+    disputes: disputes.map((d) => ({ id: d.id, status: d.status, isOpen: d.isOpen, outcome: d.resolution?.outcome, createdAt: d.createdAt })),
     order: {
       ...adminOrderView(order),
+      settlement: order.settlement?.sellerNetMinor != null ? { refundMinor: order.settlement.refundMinor, commissionMinor: order.settlement.commissionMinor, sellerNetMinor: order.settlement.sellerNetMinor } : null,
       items: list(order.items)
         .filter(Boolean)
         .map((i) => ({ title: i.title, qty: i.qty, unitPriceUsdCents: num(i.unitPriceUsdCents), commissionCents: num(i.commissionCents) })),

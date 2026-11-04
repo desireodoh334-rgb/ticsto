@@ -26,6 +26,8 @@ import CheckoutStatusPage from '../features/cart/CheckoutStatusPage.jsx';
 import OrdersPage from '../features/buyer/OrdersPage.jsx';
 import AdminOrdersPage from '../features/admin/AdminOrdersPage.jsx';
 import AdminPayoutsPage from '../features/admin/AdminPayoutsPage.jsx';
+import AdminDisputesPage from '../features/admin/AdminDisputesPage.jsx';
+import DisputePage from '../features/disputes/DisputePage.jsx';
 import AdminUsersPage from '../features/admin/AdminUsersPage.jsx';
 import AdminUserDetailPage from '../features/admin/AdminUserDetailPage.jsx';
 import AdminActivityPage from '../features/admin/AdminActivityPage.jsx';
@@ -56,6 +58,8 @@ export default function AppRoutes() {
         <Route element={<RequireAuth />}>
           <Route path="checkout" element={<CheckoutPage />} />
           <Route path="checkout/:checkoutId" element={<CheckoutStatusPage />} />
+          <Route path="disputes/:id" element={<DisputePage />} />
+          <Route path="orders/:orderId/dispute" element={<DisputePage />} />
         </Route>
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
@@ -99,7 +103,7 @@ export default function AppRoutes() {
             <Route path="users" element={<AdminUsersPage />} />
             <Route path="users/:id" element={<AdminUserDetailPage />} />
             <Route path="activity" element={<AdminActivityPage />} />
-            <Route path="disputes" element={<AreaShell title="Disputes" step={9} />} />
+            <Route path="disputes" element={<AdminDisputesPage />} />
             <Route path="reports" element={<AreaShell title="Listing reports" step={9} />} />
           </Route>
         </Route>

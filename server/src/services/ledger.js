@@ -136,3 +136,73 @@ export async function recordPayoutPaid(payout, attempt, feeMinor = 0) {
     payoutRefs(payout, { externalRef: attempt.flutterwaveTransferId, description: `Flutterwave transfer fee (${attempt.reference})` })
   );
 }
+
+// ---- Refunds (step 9). Refunds are sent by hand in the Flutterwave dashboard. ----
+
+const refundRefs = (refund, extra = {}) => ({ order: refund.order, shop: refund.shop, currency: refund.currency, ...extra });
+
+// Dispute or sold-out refund while the money is still in escrow:
+// escrow -> refund owed to the buyer.
+export async function recordRefundFromEscrow(refund, orderNumber) {
+  await recordTransaction(
+    `refund:${refund._id}`,
+    [
+      { type: 'refund', account: 'escrow', direction: 'debit', amountMinor: refund.amountMinor },
+      { type: 'refund', account: 'refund_payable', direction: 'credit', amountMinor: refund.amountMinor },
+    ],
+    refundRefs(refund, { description: `Refund decided for order ${orderNumber} (${refund.kind})` })
+  );
+}
+
+// What's left in escrow after a partial refund goes to the seller and TICSTO.
+export async function recordSettlementRelease(order, settlement, { reason } = {}) {
+  await recordTransaction(
+    `release:${order._id}`,
+    [
+      { type: 'escrow_release', account: 'escrow', direction: 'debit', amountMinor: settlement.sellerNetMinor + settlement.commissionMinor },
+      { type: 'escrow_release', account: 'seller_payable', direction: 'credit', amountMinor: settlement.sellerNetMinor },
+      { type: 'commission', account: 'platform_revenue', direction: 'credit', amountMinor: settlement.commissionMinor },
+    ],
+    { ...orderRefs(order), description: `Escrow released for order ${order.orderNumber} after a partial refund (${reason ?? 'dispute_resolved'})` }
+  );
+}
+
+// Money that arrived but isn't part of a paid order (paid twice, wrong amount
+// or currency): received, and owed straight back.
+export async function recordUnmatchedRefund(refund, orderNumber) {
+  await recordTransaction(
+    `refund:${refund._id}`,
+    [
+      { type: 'unmatched_payment', account: 'buyer_payments', direction: 'debit', amountMinor: refund.amountMinor },
+      { type: 'refund', account: 'refund_payable', direction: 'credit', amountMinor: refund.amountMinor },
+    ],
+    refundRefs(refund, { description: `Payment not matching order ${orderNumber}, to be refunded` })
+  );
+}
+
+// Refund on a completed order (decision 9.4): taken back from what the
+// seller is owed (which can go below zero if they were already paid) and from
+// TICSTO's commission on the refunded items.
+export async function recordRefundAfterCompletion(refund, orderNumber, { sellerMinor, commissionMinor }) {
+  await recordTransaction(
+    `refund:${refund._id}`,
+    [
+      { type: 'refund', account: 'seller_payable', direction: 'debit', amountMinor: sellerMinor },
+      { type: 'refund', account: 'platform_revenue', direction: 'debit', amountMinor: commissionMinor },
+      { type: 'refund', account: 'refund_payable', direction: 'credit', amountMinor: refund.amountMinor },
+    ],
+    refundRefs(refund, { description: `Refund on completed order ${orderNumber}` })
+  );
+}
+
+// The admin refunded the buyer in the Flutterwave dashboard.
+export async function recordRefundSent(refund) {
+  await recordTransaction(
+    `refund-sent:${refund._id}`,
+    [
+      { type: 'refund_sent', account: 'refund_payable', direction: 'debit', amountMinor: refund.amountMinor },
+      { type: 'refund_sent', account: 'refunds', direction: 'credit', amountMinor: refund.amountMinor },
+    ],
+    refundRefs(refund, { externalRef: refund.flutterwaveRef, description: `Refund sent (Flutterwave ${refund.flutterwaveRef})` })
+  );
+}

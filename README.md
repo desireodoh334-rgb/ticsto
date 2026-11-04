@@ -169,6 +169,33 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 - **Refunds** are manual for now, in the Flutterwave dashboard.
 - **Trying it locally**: set the test keys, place an order, press **Pay now** and use a Flutterwave test card (listed in Flutterwave's docs under "Testing helpers"). The webhook can't reach `localhost`, so locally the return page does the verification; after a "still processing" answer, **Check again** asks Flutterwave once more.
 
+## Disputes and refunds
+
+- **Taking part:** a buyer's problem report freezes the order's payment (step 7). The buyer, the seller and admins share one page (`/disputes/:id`, or `/orders/:orderId/dispute`):
+  - a message thread;
+  - evidence: photos or PDFs, 5 per person, 5 MB each, stored privately and encrypted like seller ID documents, and only shown to those three through the API;
+  - the seller is asked to respond within 3 days, and an admin can decide at any time.
+- **A frozen payment is never released by the timer.** Only an admin decision (`POST /api/admin/disputes/:id/decide`, reason required) settles it:
+  - **release to the seller:** paid at once (normal release, `dispute_resolved`);
+  - **full refund:** order Refunded, escrow → refund owed to the buyer, no commission;
+  - **partial refund** (₦ amount): the refund comes out of the items first, then shipping. Commission is only on the items the seller keeps (the order's commission scaled down, rounded half up). The rest is released to the seller. Order Partly refunded; `order.settlement` holds the final split (refund + commission + seller net = total).
+- **Refunds are sent by hand in the Flutterwave dashboard:** the decision is recorded as owed, then an admin marks it sent with Flutterwave's reference (`POST /api/admin/refunds/:id/sent`, reason required). Admin › Disputes lists the refunds to send.
+- **Other refunds** (`POST /api/admin/orders/:id/refund`, from the order's Details in Admin › Orders, reason required):
+  - **sold out before payment** (`refund_needed` flag): the whole order is refunded from escrow;
+  - **paid twice** (`duplicate_payment`) or **wrong amount or currency** (`payment_mismatch`): that money is recorded as received and owed straight back. These flags now record the amount, currency and Flutterwave transaction.
+  - **completed order** (e.g. a chargeback, decision 9.4): reduces what the seller is owed and TICSTO's commission on the refunded items. If the seller was already paid, the admin is warned first. Confirming leaves a debt, which the next payout runs take off the seller's payouts (held as `refund_deduction` while they owe more than they're due). Sellers see "You owe TICSTO …" on Seller › Payouts.
+- **Ledger:**
+
+  | Movement | Debit | Credit |
+  |---|---|---|
+  | Refund decided, money in escrow (`refund:<refund>`) | Escrow | Refund owed to buyer |
+  | Rest released after a partial refund (`release:<order>`) | Escrow | Owed to seller + TICSTO commission |
+  | Payment not part of the order (`refund:<refund>`) | Buyer payments | Refund owed to buyer |
+  | Refund after completion (`refund:<refund>`) | Owed to seller + TICSTO commission | Refund owed to buyer |
+  | Refund sent (`refund-sent:<refund>`) | Refund owed to buyer | Refunds |
+
+- Every decision and refund is in the admin action log with its reason.
+
 ## Admin action log, suspensions and bans
 
 - **Action log** (`AdminAction`, append-only like the ledger): every admin decision is recorded with the admin, time, target and the typed reason (decision 9.1). This covers shop and product approvals and rejections, suspensions, bans, cancelled referrals and payout decisions, and step 9's dispute, refund, review and report decisions as they're built. See it at **Admin › Activity**, and on each shop's and account's page.

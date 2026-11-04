@@ -25,3 +25,10 @@ export const formatDate = (d) => (validDate(d) ? new Date(d).toLocaleDateString(
 
 // "25 Oct 2026, 14:30"
 export const formatDateTime = (d) => (validDate(d) ? `${formatDate(d)}, ${new Date(d).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : '');
+
+// "1,234.50" (naira, as typed) -> 123450 kobo, or null if it isn't an amount.
+export function majorToMinor(text) {
+  const clean = String(text ?? '').replace(/[,\s₦]/g, '');
+  if (!/^\d+(\.\d{1,2})?$/.test(clean)) return null;
+  return Math.round(Number(clean) * 100);
+}

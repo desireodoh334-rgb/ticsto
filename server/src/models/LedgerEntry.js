@@ -18,7 +18,8 @@ export const LEDGER_ACCOUNTS = [
   'platform_revenue', // TICSTO commission
   'processor_fees', // Flutterwave fees
   'fx_adjustments', // unused: the rate is locked at checkout, so TICSTO has no FX difference (decision 6.1)
-  'refunds', // returned to buyers
+  'refund_payable', // refund decided, owed back to the buyer
+  'refunds', // refunds sent to buyers (money out of TICSTO's Flutterwave balance)
 ];
 
 export const LEDGER_ENTRY_TYPES = [
@@ -32,6 +33,8 @@ export const LEDGER_ENTRY_TYPES = [
   'payout_failed',
   'transfer_fee',
   'refund',
+  'refund_sent',
+  'unmatched_payment',
   'fx_adjustment',
   'manual_adjustment',
 ];

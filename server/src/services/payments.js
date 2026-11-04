@@ -67,10 +67,13 @@ function splitFee(orders, feeMinor, totalMinor) {
   });
 }
 
-async function flagMismatch(checkoutId, reason) {
-  await Order.updateMany(
-    { checkoutId, flags: { $not: { $elemMatch: { type: 'payment_mismatch', resolvedAt: null } } } },
-    { $push: { flags: { type: 'payment_mismatch', reason } } }
+async function flagMismatch(checkoutId, reason, tx) {
+  // Recorded once, on the first order of the checkout, with what arrived, so
+  // the refund (decision 9.3) is for the right amount.
+  const [first] = await Order.find({ checkoutId }).sort({ _id: 1 }).limit(1);
+  await Order.updateOne(
+    { _id: first._id, flags: { $not: { $elemMatch: { type: 'payment_mismatch', flwTransactionId: String(tx.id) } } } },
+    { $push: { flags: { type: 'payment_mismatch', reason, amountMinor: toMinor(tx.amount), currency: tx.currency, flwTransactionId: String(tx.id) } } }
   );
   console.warn(`[payments] PAYMENT MISMATCH for checkout ${checkoutId}: ${reason}`);
 }
@@ -102,7 +105,7 @@ export async function confirmPayment(transactionId, flutterwave, { checkoutId: e
   const { currency, totalMinor } = checkoutTotals(orders);
   const paidMinor = toMinor(tx.amount);
   if (tx.currency !== currency || paidMinor < totalMinor) {
-    await flagMismatch(checkoutId, `Flutterwave transaction ${tx.id}: paid ${tx.currency} ${toMajor(paidMinor)}, expected ${currency} ${toMajor(totalMinor)}.`);
+    await flagMismatch(checkoutId, `Flutterwave transaction ${tx.id}: paid ${tx.currency} ${toMajor(paidMinor)}, expected ${currency} ${toMajor(totalMinor)}.`, tx);
     return { status: 'mismatch', checkoutId };
   }
 
@@ -143,7 +146,10 @@ export async function confirmPayment(transactionId, flutterwave, { checkoutId: e
   // paid (e.g. the buyer paid twice): the money must go back.
   if (!changed && orders[0].payment.flwTransactionId && orders[0].payment.flwTransactionId !== String(tx.id)) {
     const reason = `Paid twice: Flutterwave transaction ${tx.id} arrived after the checkout was already paid by transaction ${orders[0].payment.flwTransactionId}. Refund ${tx.currency} ${toMajor(paidMinor)}.`;
-    const res = await Order.updateOne({ _id: orders[0]._id, 'flags.reason': { $ne: reason } }, { $push: { flags: { type: 'refund_needed', reason } } });
+    const res = await Order.updateOne(
+      { _id: orders[0]._id, 'flags.flwTransactionId': { $ne: String(tx.id) } },
+      { $push: { flags: { type: 'duplicate_payment', reason, amountMinor: paidMinor, currency: tx.currency, flwTransactionId: String(tx.id) } } }
+    );
     if (res.modifiedCount) console.warn(`[payments] REFUND NEEDED for checkout ${checkoutId}: ${reason}`);
   }
   return { status: 'paid', checkoutId };

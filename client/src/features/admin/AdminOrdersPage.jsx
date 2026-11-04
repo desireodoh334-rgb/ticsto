@@ -4,6 +4,7 @@ import Alert from '../../components/Alert.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import { api, errorText } from '../../api/client.js';
 import { formatDate, formatDateTime, formatMoney, formatUsd } from '../../utils/money.js';
+import OrderRefunds from './OrderRefunds.jsx';
 import styles from './Admin.module.css';
 import { escrowText, flagText, flagsOf, isPaid, NO_PAYMENT, personText, totalText } from './orderDisplay.js';
 
@@ -272,11 +273,12 @@ const ACCOUNT_LABELS = {
 
 function OrderDetail({ id }) {
   const [state, setState] = useState({ loading: true });
+  const [version, setVersion] = useState(0);
   useEffect(() => {
     api(`/admin/orders/${id}`)
       .then((d) => setState(d))
       .catch((err) => setState({ error: errorText(err) }));
-  }, [id]);
+  }, [id, version]);
   if (state.loading) return <p role="status">Loading…</p>;
   if (state.error) return <Alert variant="error" title={state.error} />;
   const order = state.order ?? {};
@@ -339,6 +341,7 @@ function OrderDetail({ id }) {
           ))}
         </ul>
       )}
+      <OrderRefunds order={order} refunds={state.refunds} disputes={state.disputes} onChanged={() => setVersion((v) => v + 1)} />
       <h3>Ledger</h3>
       {ledger.length === 0 ? (
         <p className={styles.muted}>No money has moved for this order.</p>

@@ -4,6 +4,8 @@ import { decryptString } from '../utils/encryption.js';
 import { HttpError } from '../utils/HttpError.js';
 import { accountBalances, recordPayoutPaid, recordPayoutReturned, recordPayoutSent } from './ledger.js';
 import { checkAccountName } from './payoutAccount.js';
+import { sellerAvailableMinor } from './refunds.js';
+import { orderSellerNet } from './settlement.js';
 
 // Seller payouts through Flutterwave Transfers, TEST MODE ONLY (step 8).
 //
@@ -39,13 +41,13 @@ const SWITCHED_OFF = 'Payouts are switched off. Set PAYOUTS_ENABLED=true in serv
 
 // Groups released, unpaid orders by seller and currency.
 async function owedBySeller() {
-  const orders = await Order.find({ 'escrow.status': 'released', payout: null, 'charge.currency': { $exists: true } }, { shop: 1, charge: 1 });
+  const orders = await Order.find({ 'escrow.status': 'released', payout: null, 'charge.currency': { $exists: true } }, { shop: 1, charge: 1, settlement: 1 });
   const groups = new Map();
   for (const o of orders) {
     const key = `${o.shop}:${o.charge.currency}`;
     const g = groups.get(key) ?? { shopId: o.shop, currency: o.charge.currency, orderIds: [], amountMinor: 0 };
     g.orderIds.push(o._id);
-    g.amountMinor += o.charge.sellerNetMinor;
+    g.amountMinor += orderSellerNet(o); // after any partial refund
     groups.set(key, g);
   }
   return [...groups.values()];
@@ -82,16 +84,24 @@ export async function createPayoutRun({ flutterwave, by, now = new Date() } = {}
 
   for (const g of await owedBySeller()) {
     const shop = await Shop.findById(g.shopId);
-    const reason = await holdReason(shop, g.amountMinor, flutterwave);
+    // A refund on a completed order can leave the seller owing TICSTO (9.4):
+    // that is taken from this payout first.
+    const available = await sellerAvailableMinor(g.shopId, g.currency);
+    if (available <= 0) {
+      run.held.push({ shop: g.shopId, reason: 'refund_deduction', currency: g.currency, amountMinor: g.amountMinor });
+      continue;
+    }
+    const payable = Math.min(g.amountMinor, available);
+    const reason = await holdReason(shop, payable, flutterwave);
     if (reason) {
-      run.held.push({ shop: g.shopId, reason, currency: g.currency, amountMinor: g.amountMinor });
+      run.held.push({ shop: g.shopId, reason, currency: g.currency, amountMinor: payable });
       continue;
     }
     const payout = await Payout.create({
       run: run._id,
       shop: shop._id,
       currency: g.currency,
-      amountMinor: g.amountMinor,
+      amountMinor: payable,
       bankCode: shop.payout.bankCode,
       bankName: shop.payout.provider,
       accountName: shop.payout.accountName,
@@ -99,9 +109,11 @@ export async function createPayoutRun({ flutterwave, by, now = new Date() } = {}
     });
     // Claim the orders; one that another run claimed meanwhile is left out.
     await Order.updateMany({ _id: { $in: g.orderIds }, payout: null }, { payout: payout._id });
-    const claimed = await Order.find({ payout: payout._id }, { charge: 1 });
-    const amountMinor = claimed.reduce((n, o) => n + o.charge.sellerNetMinor, 0);
-    if (!claimed.length) {
+    const claimed = await Order.find({ payout: payout._id }, { charge: 1, settlement: 1 });
+    const deduction = g.amountMinor - payable; // owed back to TICSTO after a refund
+    const amountMinor = claimed.reduce((n, o) => n + orderSellerNet(o), 0) - deduction;
+    if (!claimed.length || amountMinor <= 0) {
+      await Order.updateMany({ payout: payout._id }, { payout: null });
       await Payout.deleteOne({ _id: payout._id });
       continue;
     }

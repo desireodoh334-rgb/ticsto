@@ -7,11 +7,21 @@ export const DISPUTE_OUTCOMES = ['refund_full', 'refund_partial', 'release_to_se
 
 const OPEN_STATUSES = ['open', 'under_review'];
 
+export const DISPUTE_ROLES = ['buyer', 'seller', 'admin'];
+export const MAX_EVIDENCE_PER_PERSON = 5;
+
+// Photos or PDFs, stored privately and encrypted like seller ID documents
+// (services/privateStorage.js). Only the buyer, the seller and admins can
+// open them, through the dispute's evidence endpoint (decision 9.3).
 const evidenceSchema = new mongoose.Schema(
   {
-    url: { type: String, required: true },
-    caption: String,
+    storageKey: { type: String, required: true },
+    mimeType: { type: String, required: true },
+    size: { type: Number, required: true },
+    sha256: { type: String, required: true },
+    caption: { type: String, trim: true, maxlength: 200 },
     uploadedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    role: { type: String, enum: DISPUTE_ROLES, required: true },
     at: { type: Date, default: Date.now },
   },
   { _id: true }
@@ -20,6 +30,7 @@ const evidenceSchema = new mongoose.Schema(
 const messageSchema = new mongoose.Schema(
   {
     author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    role: { type: String, enum: DISPUTE_ROLES, required: true },
     body: { type: String, required: true, trim: true, maxlength: 2000 },
     at: { type: Date, default: Date.now },
   },
@@ -39,14 +50,19 @@ const disputeSchema = new mongoose.Schema(
     messages: [messageSchema],
 
     status: { type: String, enum: DISPUTE_STATUSES, default: 'open' },
+    // The seller has 3 days to respond; an admin can decide at any time (9.3).
+    sellerRespondBy: Date,
+    sellerRespondedAt: Date,
     // Kept in sync with status; backs the "one open dispute per order" index
     isOpen: { type: Boolean, default: true },
 
+    // The admin's decision, in the order's charge currency (minor units)
     resolution: {
       outcome: { type: String, enum: DISPUTE_OUTCOMES },
-      refundCents: cents(),
+      refundMinor: cents(),
+      currency: String,
       resolvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
-      note: String,
+      reason: String,
       at: Date,
     },
   },

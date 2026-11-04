@@ -105,6 +105,11 @@ export default function SellerPayoutsPage() {
           <dd>{formatMoney(t.paidMinor, t.currency)}</dd>
         </div>
       </dl>
+      {t.owedMinor < 0 && (
+        <Alert variant="warning" title={`You owe TICSTO ${formatMoney(-t.owedMinor, t.currency)}.`}>
+          <p>A refund was made on an order you had already been paid for. It will be taken from your next payouts.</p>
+        </Alert>
+      )}
       <p className={styles.note}>
         Payment for an order is owed to you once it’s released (after delivery). TICSTO sends what you’re owed in a daily payout, once it reaches {formatMoney(minimumMinor, t.currency)}; smaller amounts are added to the next
         one. TICSTO pays the transfer fee.

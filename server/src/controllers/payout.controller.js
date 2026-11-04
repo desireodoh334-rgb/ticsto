@@ -20,6 +20,7 @@ const HOLD_TEXT = {
   account_review: 'Payout account changed; waiting for admin approval',
   name_mismatch: 'Account name doesn’t match the seller; waiting for admin review',
   name_check_failed: 'Couldn’t check the account name with Flutterwave; tried again next run',
+  refund_deduction: 'Owes TICSTO for a refund on a completed order; recovered from future earnings',
 };
 
 function payoutView(p) {
