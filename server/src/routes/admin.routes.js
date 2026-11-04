@@ -10,6 +10,8 @@ import {
   updateCategory,
 } from '../controllers/adminProduct.controller.js';
 import { getOrderForAdmin, listAllOrders } from '../controllers/order.controller.js';
+import { ban, getUser, listActions, listUsers, reinstate, suspend, unban } from '../controllers/adminUser.controller.js';
+import { reasonSchema } from '../validators/admin.schemas.js';
 import { requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { cancelReferralSchema, rejectSchema } from '../validators/shop.schemas.js';
@@ -26,6 +28,15 @@ router.get('/shops/:id/documents/:docId', getShopDocument);
 router.post('/shops/:id/approve', approveShop);
 router.post('/shops/:id/reject', validateBody(rejectSchema), rejectShop);
 router.post('/shops/:id/referral/cancel', validateBody(cancelReferralSchema), cancelShopReferral);
+router.post('/shops/:id/suspend', validateBody(reasonSchema), suspend);
+router.post('/shops/:id/reinstate', validateBody(reasonSchema), reinstate);
+
+router.get('/users', listUsers);
+router.get('/users/:id', getUser);
+router.post('/users/:id/ban', validateBody(reasonSchema), ban);
+router.post('/users/:id/unban', validateBody(reasonSchema), unban);
+
+router.get('/actions', listActions);
 
 router.get('/products', listProducts);
 router.get('/products/:id', getProductForReview);

@@ -29,10 +29,20 @@ export function requireRole(...roles) {
 }
 
 // For seller routes: the user must own an approved shop. Sets req.shop.
-export async function requireApprovedShop(req, _res, next) {
+export async function requireApprovedShop(req, res, next) {
+  return checkShop(req, res, next, ['approved']);
+}
+
+// Seller routes that stay open while the shop is suspended (decision 9.2):
+// seeing and shipping orders already paid, and seeing payouts.
+export async function requireApprovedOrSuspendedShop(req, res, next) {
+  return checkShop(req, res, next, ['approved', 'suspended']);
+}
+
+async function checkShop(req, _res, next, allowed) {
   if (!req.user) return next(new HttpError(401, 'Please sign in to continue.'));
   const shop = await Shop.findOne({ owner: req.user.id });
-  if (!shop || shop.status !== 'approved') {
+  if (!shop || !allowed.includes(shop.status)) {
     return next(new HttpError(403, shop?.status === 'suspended' ? 'Your shop is suspended. Please contact TICSTO support.' : 'You need an approved shop to do that.'));
   }
   req.shop = shop;

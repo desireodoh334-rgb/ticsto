@@ -169,6 +169,20 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 - **Refunds** are manual for now, in the Flutterwave dashboard.
 - **Trying it locally**: set the test keys, place an order, press **Pay now** and use a Flutterwave test card (listed in Flutterwave's docs under "Testing helpers"). The webhook can't reach `localhost`, so locally the return page does the verification; after a "still processing" answer, **Check again** asks Flutterwave once more.
 
+## Admin action log, suspensions and bans
+
+- **Action log** (`AdminAction`, append-only like the ledger): every admin decision is recorded with the admin, time, target and the typed reason (decision 9.1). This covers shop and product approvals and rejections, suspensions, bans, cancelled referrals and payout decisions, and step 9's dispute, refund, review and report decisions as they're built. See it at **Admin › Activity**, and on each shop's and account's page.
+- **Suspend a shop** (`POST /api/admin/shops/:id/suspend`, reason required; **Reinstate** likewise):
+  - its products disappear and it can't take new orders;
+  - money owed stays owed, and payout runs hold it (8.7);
+  - the seller can still see and ship orders already paid, and see payouts.
+- **Ban an account** (**Admin › Accounts**, `POST /api/admin/users/:id/ban`, reason required):
+  - the account can't sign in and is signed out everywhere (its session version is raised);
+  - its shop is suspended, or turned down if still waiting for review;
+  - its paid orders as a buyer go through as normal;
+  - admins can't be banned here, and nobody can ban themselves.
+- **Unban** lets the account sign in again. Its shop stays suspended until an admin reinstates it.
+
 ## Payouts (Flutterwave Transfers, test mode only)
 
 Backend: `server/src/services/payouts.js`. Pages: **Seller › Payouts** (owed / on the way / paid, payout account with the bank list, payout history) and **Admin › Payouts** (accounts to review, failed or unknown payouts with Retry or settle, runs; each run's page approves or rejects it and shows every transfer attempt and the held sellers).

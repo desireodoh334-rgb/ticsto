@@ -114,7 +114,11 @@ export default function SellerDashboard() {
 
         {shop.status === 'suspended' && (
           <Alert variant="error" title="Your shop is suspended.">
-            <p>Please contact TICSTO support.</p>
+            <p>Your products are hidden and you can’t take new orders. Please contact TICSTO support.</p>
+            <p>
+              You can still <Link to="/seller/orders">ship orders that were already paid</Link>. Money you’re owed stays owed, and payouts resume if the shop is reinstated (
+              <Link to="/seller/payouts">see payouts</Link>).
+            </p>
           </Alert>
         )}
 

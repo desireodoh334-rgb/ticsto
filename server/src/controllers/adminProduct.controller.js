@@ -4,6 +4,7 @@ import { PRODUCT_STATUSES } from '../models/Product.js';
 import { ORDER_FLAG_TYPES } from '../models/Order.js';
 import { Category, Order, Product } from '../models/index.js';
 import { HttpError } from '../utils/HttpError.js';
+import { logAdminAction } from '../services/adminLog.js';
 import { adminOrderView } from './order.controller.js';
 
 function productId(req) {
@@ -55,6 +56,7 @@ export async function approveProduct(req, res) {
     { returnDocument: 'after' }
   );
   if (!updated) throw new HttpError(409, 'Only products waiting for review can be approved.');
+  await logAdminAction(req.user, 'product_approved', 'product', updated._id);
   res.json({ product: { id: updated.id, status: updated.status } });
 }
 
@@ -65,6 +67,7 @@ export async function rejectProduct(req, res) {
     { returnDocument: 'after' }
   );
   if (!updated) throw new HttpError(409, 'Only products waiting for review can be rejected.');
+  await logAdminAction(req.user, 'product_rejected', 'product', updated._id, { reason: updated.rejectionReason });
   res.json({ product: { id: updated.id, status: updated.status, rejectionReason: updated.rejectionReason } });
 }
 

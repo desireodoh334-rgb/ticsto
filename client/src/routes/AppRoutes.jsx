@@ -26,6 +26,9 @@ import CheckoutStatusPage from '../features/cart/CheckoutStatusPage.jsx';
 import OrdersPage from '../features/buyer/OrdersPage.jsx';
 import AdminOrdersPage from '../features/admin/AdminOrdersPage.jsx';
 import AdminPayoutsPage from '../features/admin/AdminPayoutsPage.jsx';
+import AdminUsersPage from '../features/admin/AdminUsersPage.jsx';
+import AdminUserDetailPage from '../features/admin/AdminUserDetailPage.jsx';
+import AdminActivityPage from '../features/admin/AdminActivityPage.jsx';
 import AdminPayoutRunPage from '../features/admin/AdminPayoutRunPage.jsx';
 import SellerPayoutsPage from '../features/seller/SellerPayoutsPage.jsx';
 import InfoPage from '../features/info/InfoPage.jsx';
@@ -93,6 +96,9 @@ export default function AppRoutes() {
             <Route path="orders" element={<AdminOrdersPage />} />
             <Route path="payouts" element={<AdminPayoutsPage />} />
             <Route path="payouts/runs/:id" element={<AdminPayoutRunPage />} />
+            <Route path="users" element={<AdminUsersPage />} />
+            <Route path="users/:id" element={<AdminUserDetailPage />} />
+            <Route path="activity" element={<AdminActivityPage />} />
             <Route path="disputes" element={<AreaShell title="Disputes" step={9} />} />
             <Route path="reports" element={<AreaShell title="Listing reports" step={9} />} />
           </Route>

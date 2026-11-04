@@ -5,6 +5,7 @@ import { bankList } from '../services/banks.js';
 import { approvePayoutAccount, setPayoutAccount } from '../services/payoutAccount.js';
 import { approvePayoutRun, createPayoutRun, rejectPayoutRun, resolveUnknownPayout, retryPayout, sellerPayoutTotals } from '../services/payouts.js';
 import { HttpError } from '../utils/HttpError.js';
+import { logAdminAction } from '../services/adminLog.js';
 
 const deps = (req) => ({ flutterwave: req.app.locals.flutterwave, enabled: req.app.locals.payoutsEnabled });
 const validId = (id, what) => {
@@ -133,25 +134,30 @@ export async function createRunNow(req, res) {
 
 export async function approveRun(req, res) {
   const run = await approvePayoutRun(validId(req.params.id, 'Payout run'), req.user.id, deps(req));
+  await logAdminAction(req.user, 'payout_run_approved', 'payout_run', run._id, { details: { day: run.day } });
   res.json({ run: { id: run.id, status: run.status } });
 }
 
 export async function rejectRun(req, res) {
   const run = await rejectPayoutRun(validId(req.params.id, 'Payout run'), req.user.id, req.body.reason);
+  await logAdminAction(req.user, 'payout_run_rejected', 'payout_run', run._id, { reason: req.body.reason, details: { day: run.day } });
   res.json({ run: { id: run.id, status: run.status } });
 }
 
 export async function retry(req, res) {
   const payout = await retryPayout(validId(req.params.id, 'Payout'), deps(req));
+  await logAdminAction(req.user, 'payout_retried', 'payout', payout._id);
   res.json({ payout: payoutView(payout) });
 }
 
 export async function resolveUnknown(req, res) {
   const payout = await resolveUnknownPayout(validId(req.params.id, 'Payout'), req.user.id, req.body);
+  await logAdminAction(req.user, 'payout_settled', 'payout', payout._id, { reason: req.body.note, details: { outcome: req.body.outcome } });
   res.json({ payout: payoutView(payout) });
 }
 
 export async function approveAccount(req, res) {
   const shop = await approvePayoutAccount(validId(req.params.id, 'Shop'), req.user.id);
+  await logAdminAction(req.user, 'payout_account_approved', 'shop', shop._id);
   res.json({ account: payoutAccountView(shop) });
 }
