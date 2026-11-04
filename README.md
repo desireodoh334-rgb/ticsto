@@ -169,6 +169,18 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 - **Refunds** are manual for now, in the Flutterwave dashboard.
 - **Trying it locally**: set the test keys, place an order, press **Pay now** and use a Flutterwave test card (listed in Flutterwave's docs under "Testing helpers"). The webhook can't reach `localhost`, so locally the return page does the verification; after a "still processing" answer, **Check again** asks Flutterwave once more.
 
+## Blog, sitemap.xml and robots.txt
+
+- **Writing posts:** admins write posts in **Admin › Blog**, in Markdown, with a Preview tab. The rules are the site's safe subset: headings, paragraphs, lists, bold, links. A post is saved as a draft, then published. The byline is always "TICSTO", and there are no comments, tags, scheduling or RSS (decision B.1). A post's address (`/blog/<slug>`) is fixed once published. Drafts that were never published can be deleted; published posts can be unpublished.
+- **Pages served by the API server** (`server/src/blog/`), not the single-page app:
+  - `/blog` (10 per page) and `/blog/<slug>` are **server-rendered HTML**, so search engines and link previews see real titles, descriptions and share tags;
+  - they're styled with the site's design tokens, run no scripts, and send a strict Content-Security-Policy;
+  - post text is escaped, so no HTML in a post ever runs.
+- **`/sitemap.xml`** lists the home page, products, categories, approved products and shops, info pages that have text (pages still "being prepared", e.g. Terms and Privacy, are left out), the blog and published posts.
+- **`/robots.txt`** blocks /admin, /seller, /account, /checkout, /cart and /api, and points to the sitemap.
+- **`SITE_URL`** (e.g. `https://ticsto.com`, in `server/.env`) is used for the full links. It defaults to `CLIENT_URL`.
+- **Routing:** in development, Vite passes `/blog`, `/sitemap.xml` and `/robots.txt` through to the API server, so they open on the app's address. At deployment (step 11), the web server must route those paths to the API server the same way.
+
 ## Reviews
 
 - **Who:** the buyer of a **completed** order, one review per product per order (not for refunded or partly refunded orders), within **90 days** of completion. It's 1–5 stars with optional text (no photos in v1). The buyer can edit it for **30 days**. Written from the order page.

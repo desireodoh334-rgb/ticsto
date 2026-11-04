@@ -8,6 +8,9 @@ export const env = Object.freeze({
   isProduction: nodeEnv === 'production',
   port: Number(process.env.PORT) || 5000,
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
+  // The public site address, for full links in sitemap.xml and the blog's
+  // share tags (e.g. https://ticsto.com). Defaults to CLIENT_URL.
+  siteUrl: (process.env.SITE_URL || process.env.CLIENT_URL || 'http://localhost:5173').replace(/\/$/, ''),
   mongoUri: process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/ticsto',
   jwtSecret: process.env.JWT_SECRET,
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',

@@ -36,6 +36,8 @@ import SellerPayoutsPage from '../features/seller/SellerPayoutsPage.jsx';
 import SellerReviewsPage from '../features/seller/SellerReviewsPage.jsx';
 import AdminReviewsPage from '../features/admin/AdminReviewsPage.jsx';
 import AdminReportsPage from '../features/admin/AdminReportsPage.jsx';
+import AdminBlogPage from '../features/admin/AdminBlogPage.jsx';
+import AdminPostEditorPage from '../features/admin/AdminPostEditorPage.jsx';
 import InfoPage from '../features/info/InfoPage.jsx';
 import { INFO_PAGES } from '../features/info/pages.js';
 import RequireAuth from './RequireAuth.jsx';
@@ -110,6 +112,9 @@ export default function AppRoutes() {
             <Route path="disputes" element={<AdminDisputesPage />} />
             <Route path="reviews" element={<AdminReviewsPage />} />
             <Route path="reports" element={<AdminReportsPage />} />
+            <Route path="blog" element={<AdminBlogPage />} />
+            <Route path="blog/new" element={<AdminPostEditorPage />} />
+            <Route path="blog/:id" element={<AdminPostEditorPage />} />
           </Route>
         </Route>
 

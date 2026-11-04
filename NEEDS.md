@@ -30,6 +30,7 @@ Status: ⏳ waiting on you · ✅ done · 💤 not needed yet
 | D.1 | **Digital products: client to answer.** Whether sellers may give a link instead of uploading a file, and whether digital sales may be cross-border (decision 5.4 is domestic only). File types are settled in D.3. Not built until answered. | — | answer in chat | ⏳ client to confirm |
 | L.1 | **Legal review: digital products.** The Terms of use need a "no returns on digital goods" clause (and download limits) before digital products launch. Lawyer-approved text only (see 7.2). | — | `client/src/content/pages/terms.md` | ⏳ pending legal review |
 | L.2 | **Legal review: referral program.** Terms for referral earnings (who qualifies, 12-month limit, reversals, cancellation for abuse), and whether referral income has tax or reporting obligations in Nigeria. | — | lawyer / accountant | ⏳ pending legal review |
+| 9.10 | The public site address, for full links in `sitemap.xml` and the blog's share tags, e.g. `https://ticsto.com`. Until it's set, `CLIENT_URL` is used. Needed before deployment (step 11), which also routes `/blog`, `/sitemap.xml` and `/robots.txt` to the API server. | `SITE_URL` | `server/.env` | ⏳ before step 11 |
 | 4.6 | After pulling step 4, add the categories once: `npm run seed:categories` in `server/`. | — | your terminal | ⏳ |
 
 ## Later steps
