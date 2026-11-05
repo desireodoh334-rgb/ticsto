@@ -15,6 +15,8 @@ export function startPayoutJob({ flutterwave = flutterwaveClient, intervalMs = 5
       const updated = await checkProcessingPayouts({ flutterwave });
       if (updated) console.log(`[jobs] ${plural(updated, 'payout')} updated from Flutterwave`);
       const { day, hour } = lagosClock();
+      // Once a day only: after an admin rejects today's run, a new one is made
+      // only when an admin asks (Admin › Payouts › Create today's run now).
       if (hour >= business.payoutRunHour && !(await PayoutRun.exists({ $or: [{ day }, { status: 'awaiting_approval' }] }))) {
         const run = await createPayoutRun({ flutterwave });
         console.log(`[jobs] Payout run ${run.day}: ${plural(run.payoutCount, 'payout')} waiting for approval, ${run.held.length} held`);

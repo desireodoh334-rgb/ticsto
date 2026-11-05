@@ -86,6 +86,12 @@ export async function createPayoutRun({ flutterwave, by, now = new Date() } = {}
   const waiting = await PayoutRun.findOne({ status: 'awaiting_approval' });
   if (waiting) throw new HttpError(409, `The run for ${waiting.day} is still waiting for approval. Approve or reject it first.`);
 
+  // A rejected run never sends anything, but make sure: if any payout of a
+  // run for this day was ever sent, the day can't be run again.
+  const earlier = await PayoutRun.find({ day }, { _id: 1 });
+  if (earlier.length && (await Payout.exists({ run: { $in: earlier.map((r) => r._id) }, 'attempts.0': { $exists: true } }))) {
+    throw new HttpError(409, `Payouts were already sent for ${day}. Create the next run tomorrow.`);
+  }
   let run;
   try {
     run = await PayoutRun.create({ day, createdBy: by });
@@ -161,7 +167,7 @@ export async function createPayoutRun({ flutterwave, by, now = new Date() } = {}
 export async function rejectPayoutRun(runId, adminId, reason) {
   const run = await PayoutRun.findOneAndUpdate(
     { _id: runId, status: 'awaiting_approval' },
-    { status: 'rejected', decidedBy: adminId, decidedAt: new Date(), rejectReason: reason },
+    { status: 'rejected', active: false, decidedBy: adminId, decidedAt: new Date(), rejectReason: reason },
     { returnDocument: 'after' }
   );
   if (!run) throw new HttpError(409, 'Only a run waiting for approval can be rejected.');

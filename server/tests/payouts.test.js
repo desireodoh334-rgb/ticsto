@@ -152,6 +152,48 @@ describe('payout runs', () => {
     await assert.rejects(createPayoutRun({ ...deps, now: DAY2 }), /still waiting for approval/);
   });
 
+  test('after a rejected run, the same day can be run again; one active run per day', async () => {
+    const { shop } = await seller('ada');
+    await releasedOrder(shop, 200_000);
+    const first = await createPayoutRun(deps); // today, like the admin button
+    const cookie = await admin();
+    await request(app).post(`/api/admin/payouts/runs/${first.id}/reject`).set('Cookie', cookie).send({ reason: 'Check amounts first' });
+
+    const again = await request(app).post('/api/admin/payouts/runs').set('Cookie', cookie);
+    assert.equal(again.status, 201, JSON.stringify(again.body));
+    const second = await PayoutRun.findById(again.body.run.id);
+    assert.equal(second.day, first.day);
+    assert.equal(second.payoutCount, 1, 'the orders are back in');
+    await assert.rejects(createPayoutRun(deps), /still waiting for approval/);
+    await approve(second);
+    await assert.rejects(createPayoutRun(deps), /already a payout run|already sent/);
+    assert.equal(await PayoutRun.countDocuments({ day: first.day, active: true }), 1);
+  });
+
+  test('never a second run for a day whose payouts were sent', async () => {
+    const { shop } = await seller('ada');
+    await releasedOrder(shop, 200_000);
+    const run = await createPayoutRun({ ...deps, now: DAY1 });
+    await approve(run);
+    // Even if that run were somehow marked rejected afterwards:
+    await PayoutRun.updateOne({ _id: run._id }, { status: 'rejected', active: false });
+    await assert.rejects(createPayoutRun({ ...deps, now: DAY1 }), /already sent for 2026-11-02/);
+  });
+
+  test('older databases: the plain unique index on day is replaced at startup', async () => {
+    const { migratePayoutRunIndexes } = await import('../src/models/PayoutRun.js');
+    await PayoutRun.collection.dropIndex('one_active_run_per_day').catch(() => {});
+    await PayoutRun.collection.createIndex({ day: 1 }, { unique: true, name: 'day_1' });
+    await PayoutRun.collection.insertOne({ day: '2026-11-02', status: 'rejected', held: [], createdAt: new Date() });
+    await migratePayoutRunIndexes();
+    const names = (await PayoutRun.collection.indexes()).map((i) => i.name);
+    assert.ok(!names.includes('day_1') && names.includes('one_active_run_per_day'));
+    assert.equal((await PayoutRun.findOne()).active, false);
+    const { shop } = await seller('ada');
+    await releasedOrder(shop, 200_000);
+    assert.equal((await createPayoutRun({ ...deps, now: DAY1 })).day, '2026-11-02');
+  });
+
   test('rejecting a run puts the orders back to owed for the next run', async () => {
     const { shop } = await seller('ada');
     await releasedOrder(shop, 200_000);
