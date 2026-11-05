@@ -26,8 +26,18 @@ import CheckoutStatusPage from '../features/cart/CheckoutStatusPage.jsx';
 import OrdersPage from '../features/buyer/OrdersPage.jsx';
 import AdminOrdersPage from '../features/admin/AdminOrdersPage.jsx';
 import AdminPayoutsPage from '../features/admin/AdminPayoutsPage.jsx';
+import AdminDisputesPage from '../features/admin/AdminDisputesPage.jsx';
+import DisputePage from '../features/disputes/DisputePage.jsx';
+import AdminUsersPage from '../features/admin/AdminUsersPage.jsx';
+import AdminUserDetailPage from '../features/admin/AdminUserDetailPage.jsx';
+import AdminActivityPage from '../features/admin/AdminActivityPage.jsx';
 import AdminPayoutRunPage from '../features/admin/AdminPayoutRunPage.jsx';
 import SellerPayoutsPage from '../features/seller/SellerPayoutsPage.jsx';
+import SellerReviewsPage from '../features/seller/SellerReviewsPage.jsx';
+import AdminReviewsPage from '../features/admin/AdminReviewsPage.jsx';
+import AdminReportsPage from '../features/admin/AdminReportsPage.jsx';
+import AdminBlogPage from '../features/admin/AdminBlogPage.jsx';
+import AdminPostEditorPage from '../features/admin/AdminPostEditorPage.jsx';
 import InfoPage from '../features/info/InfoPage.jsx';
 import { INFO_PAGES } from '../features/info/pages.js';
 import RequireAuth from './RequireAuth.jsx';
@@ -53,6 +63,8 @@ export default function AppRoutes() {
         <Route element={<RequireAuth />}>
           <Route path="checkout" element={<CheckoutPage />} />
           <Route path="checkout/:checkoutId" element={<CheckoutStatusPage />} />
+          <Route path="disputes/:id" element={<DisputePage />} />
+          <Route path="orders/:orderId/dispute" element={<DisputePage />} />
         </Route>
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
@@ -77,6 +89,7 @@ export default function AppRoutes() {
               <Route path="products/:id" element={<ProductEditorPage />} />
               <Route path="orders" element={<SellerOrdersPage />} />
               <Route path="payouts" element={<SellerPayoutsPage />} />
+              <Route path="reviews" element={<SellerReviewsPage />} />
             </Route>
           </Route>
         </Route>
@@ -93,8 +106,15 @@ export default function AppRoutes() {
             <Route path="orders" element={<AdminOrdersPage />} />
             <Route path="payouts" element={<AdminPayoutsPage />} />
             <Route path="payouts/runs/:id" element={<AdminPayoutRunPage />} />
-            <Route path="disputes" element={<AreaShell title="Disputes" step={9} />} />
-            <Route path="reports" element={<AreaShell title="Listing reports" step={9} />} />
+            <Route path="users" element={<AdminUsersPage />} />
+            <Route path="users/:id" element={<AdminUserDetailPage />} />
+            <Route path="activity" element={<AdminActivityPage />} />
+            <Route path="disputes" element={<AdminDisputesPage />} />
+            <Route path="reviews" element={<AdminReviewsPage />} />
+            <Route path="reports" element={<AdminReportsPage />} />
+            <Route path="blog" element={<AdminBlogPage />} />
+            <Route path="blog/new" element={<AdminPostEditorPage />} />
+            <Route path="blog/:id" element={<AdminPostEditorPage />} />
           </Route>
         </Route>
 

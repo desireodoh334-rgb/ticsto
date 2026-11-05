@@ -110,11 +110,17 @@ export const RESERVATION_STATUSES = ['held', 'released', 'consumed'];
 // reserved stock was sold to someone else.
 //   payment_mismatch: Flutterwave reported a successful payment for this
 //   checkout with the wrong amount or currency; the order is not marked paid.
-export const ORDER_FLAG_TYPES = ['refund_needed', 'payment_mismatch'];
+//   duplicate_payment: a second successful payment for an order already paid;
+//   that money isn't part of the order and must go back.
+export const ORDER_FLAG_TYPES = ['refund_needed', 'payment_mismatch', 'duplicate_payment'];
 const orderFlagSchema = new mongoose.Schema(
   {
     type: { type: String, enum: ORDER_FLAG_TYPES, required: true },
     reason: { type: String, required: true },
+    // For payments that aren't part of the order (mismatch, duplicate): what arrived
+    amountMinor: { type: Number, min: 0 },
+    currency: String,
+    flwTransactionId: String,
     at: { type: Date, default: Date.now },
     resolvedAt: Date,
     resolvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
@@ -170,6 +176,16 @@ const orderSchema = new mongoose.Schema(
     flags: [orderFlagSchema],
     status: { type: String, enum: ORDER_STATUSES, default: 'pending_payment' },
     escrow: { type: escrowSchema, default: () => ({}) },
+
+    // After a refund: how the money was finally split (the order's charge
+    // stays as it was at checkout). Payouts and referral credits use this when
+    // present. refundMinor + commissionMinor + sellerNetMinor = charge.totalMinor.
+    settlement: {
+      refundMinor: { type: Number, min: 0 },
+      keptItemsMinor: { type: Number, min: 0 },
+      commissionMinor: { type: Number, min: 0 },
+      sellerNetMinor: { type: Number, min: 0 },
+    },
 
     // The payout that sent this order's seller net (set when a payout run
     // includes it; cleared if that run is rejected)

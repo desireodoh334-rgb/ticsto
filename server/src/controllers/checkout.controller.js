@@ -66,6 +66,8 @@ export function buyerOrderView(o) {
     escrow: { status: o.escrow.status, autoReleaseAt: o.escrow.autoReleaseAt, releasedAt: o.escrow.releasedAt },
     canConfirmDelivery: o.status === 'shipped' && o.escrow.status === 'held',
     canDispute: ['paid', 'shipped', 'delivered'].includes(o.status) && o.escrow.status === 'held',
+    // Refunded in part or in full (decision 9.3/9.4)
+    refundedMinor: o.settlement?.refundMinor || 0,
     // After confirming, the buyer can still report a problem until escrow.autoReleaseAt.
     confirmationDisputeHours: business.confirmationDisputeHours,
     createdAt: o.createdAt,

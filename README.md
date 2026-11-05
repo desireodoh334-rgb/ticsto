@@ -169,6 +169,77 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 - **Refunds** are manual for now, in the Flutterwave dashboard.
 - **Trying it locally**: set the test keys, place an order, press **Pay now** and use a Flutterwave test card (listed in Flutterwave's docs under "Testing helpers"). The webhook can't reach `localhost`, so locally the return page does the verification; after a "still processing" answer, **Check again** asks Flutterwave once more.
 
+## Blog, sitemap.xml and robots.txt
+
+- **Writing posts:** admins write posts in **Admin › Blog**, in Markdown, with a Preview tab. The rules are the site's safe subset: headings, paragraphs, lists, bold, links. A post is saved as a draft, then published. The byline is always "TICSTO", and there are no comments, tags, scheduling or RSS (decision B.1). A post's address (`/blog/<slug>`) is fixed once published. Drafts that were never published can be deleted; published posts can be unpublished.
+- **Pages served by the API server** (`server/src/blog/`), not the single-page app:
+  - `/blog` (10 per page) and `/blog/<slug>` are **server-rendered HTML**, so search engines and link previews see real titles, descriptions and share tags;
+  - they're styled with the site's design tokens, run no scripts, and send a strict Content-Security-Policy;
+  - post text is escaped, so no HTML in a post ever runs.
+- **`/sitemap.xml`** lists the home page, products, categories, approved products and shops, info pages that have text (pages still "being prepared", e.g. Terms and Privacy, are left out), the blog and published posts.
+- **`/robots.txt`** blocks /admin, /seller, /account, /checkout, /cart and /api, and points to the sitemap.
+- **`SITE_URL`** (e.g. `https://ticsto.com`, in `server/.env`) is used for the full links. It defaults to `CLIENT_URL`.
+- **Routing:** in development, Vite passes `/blog`, `/sitemap.xml` and `/robots.txt` through to the API server, so they open on the app's address. At deployment (step 11), the web server must route those paths to the API server the same way.
+
+## Reviews
+
+- **Who:** the buyer of a **completed** order, one review per product per order (not for refunded or partly refunded orders), within **90 days** of completion. It's 1–5 stars with optional text (no photos in v1). The buyer can edit it for **30 days**. Written from the order page.
+- **Seller:** one public reply per review, editable for **7 days** (Seller › Reviews).
+- **Admin:** **hide** a review with a typed reason (logged), or show it again (Admin › Reviews, with filters for 1–2 stars and hidden). Hidden reviews leave the ratings; the buyer sees "hidden by TICSTO" and never the reason.
+- **Public:** product and shop pages list visible reviews, newest first, 20 at a time, with the average rating. Reviewers are shown as first name + initial ("Bola A."). Ratings are recalculated whenever a review is written, edited, hidden or shown.
+
+## Listing reports
+
+- **Reporting:** signed-in users can **report a listing** from its product page, choosing a reason with optional details.
+  - one open report per user per product, and at most 10 reports a day;
+  - sellers can't report their own listings;
+  - the reporter only sees "Thanks, we'll review it".
+- **Nothing is hidden automatically.** Admin › Listing reports shows products with open reports, most-reported first, with each report's details.
+- **Admin decisions** (reason required, logged):
+  - **dismiss**: nothing changes for the listing;
+  - **take action**: the product goes back to the seller as "changes needed", with the reason they see. Optionally the shop is suspended too.
+
+## Disputes and refunds
+
+- **Taking part:** a buyer's problem report freezes the order's payment (step 7). The buyer, the seller and admins share one page (`/disputes/:id`, or `/orders/:orderId/dispute`):
+  - a message thread;
+  - evidence: photos or PDFs, 5 per person, 5 MB each, stored privately and encrypted like seller ID documents, and only shown to those three through the API;
+  - the seller is asked to respond within 3 days, and an admin can decide at any time.
+- **A frozen payment is never released by the timer.** Only an admin decision (`POST /api/admin/disputes/:id/decide`, reason required) settles it:
+  - **release to the seller:** paid at once (normal release, `dispute_resolved`);
+  - **full refund:** order Refunded, escrow → refund owed to the buyer, no commission;
+  - **partial refund** (₦ amount): the refund comes out of the items first, then shipping. Commission is only on the items the seller keeps (the order's commission scaled down, rounded half up). The rest is released to the seller. Order Partly refunded; `order.settlement` holds the final split (refund + commission + seller net = total).
+- **Refunds are sent by hand in the Flutterwave dashboard:** the decision is recorded as owed, then an admin marks it sent with Flutterwave's reference (`POST /api/admin/refunds/:id/sent`, reason required). Admin › Disputes lists the refunds to send.
+- **Other refunds** (`POST /api/admin/orders/:id/refund`, from the order's Details in Admin › Orders, reason required):
+  - **sold out before payment** (`refund_needed` flag): the whole order is refunded from escrow;
+  - **paid twice** (`duplicate_payment`) or **wrong amount or currency** (`payment_mismatch`): that money is recorded as received and owed straight back. These flags now record the amount, currency and Flutterwave transaction.
+  - **completed order** (e.g. a chargeback, decision 9.4): reduces what the seller is owed and TICSTO's commission on the refunded items. If the seller was already paid, the admin is warned first. Confirming leaves a debt, which the next payout runs take off the seller's payouts (held as `refund_deduction` while they owe more than they're due). Sellers see "You owe TICSTO …" on Seller › Payouts.
+- **Ledger:**
+
+  | Movement | Debit | Credit |
+  |---|---|---|
+  | Refund decided, money in escrow (`refund:<refund>`) | Escrow | Refund owed to buyer |
+  | Rest released after a partial refund (`release:<order>`) | Escrow | Owed to seller + TICSTO commission |
+  | Payment not part of the order (`refund:<refund>`) | Buyer payments | Refund owed to buyer |
+  | Refund after completion (`refund:<refund>`) | Owed to seller + TICSTO commission | Refund owed to buyer |
+  | Refund sent (`refund-sent:<refund>`) | Refund owed to buyer | Refunds |
+
+- Every decision and refund is in the admin action log with its reason.
+
+## Admin action log, suspensions and bans
+
+- **Action log** (`AdminAction`, append-only like the ledger): every admin decision is recorded with the admin, time, target and the typed reason (decision 9.1). This covers shop and product approvals and rejections, suspensions, bans, cancelled referrals and payout decisions, and step 9's dispute, refund, review and report decisions as they're built. See it at **Admin › Activity**, and on each shop's and account's page.
+- **Suspend a shop** (`POST /api/admin/shops/:id/suspend`, reason required; **Reinstate** likewise):
+  - its products disappear and it can't take new orders;
+  - money owed stays owed, and payout runs hold it (8.7);
+  - the seller can still see and ship orders already paid, and see payouts.
+- **Ban an account** (**Admin › Accounts**, `POST /api/admin/users/:id/ban`, reason required):
+  - the account can't sign in and is signed out everywhere (its session version is raised);
+  - its shop is suspended, or turned down if still waiting for review;
+  - its paid orders as a buyer go through as normal;
+  - admins can't be banned here, and nobody can ban themselves.
+- **Unban** lets the account sign in again. Its shop stays suspended until an admin reinstates it.
+
 ## Payouts (Flutterwave Transfers, test mode only)
 
 Backend: `server/src/services/payouts.js`. Pages: **Seller › Payouts** (owed / on the way / paid, payout account with the bank list, payout history) and **Admin › Payouts** (accounts to review, failed or unknown payouts with Retry or settle, runs; each run's page approves or rejects it and shows every transfer attempt and the held sellers).
@@ -197,11 +268,25 @@ Backend: `server/src/services/payouts.js`. Pages: **Seller › Payouts** (owed /
 
 ## Referral codes (program step 1 of 2)
 
-- Every approved shop gets a referral code like `TIC-7KQ2MX` (shown on the seller dashboard with a share link `/seller?ref=CODE`). Shops approved earlier get one the next time the seller opens their dashboard.
+- Every approved shop gets a referral code like `TIC-7KQ2MX` (shown on the seller dashboard with a share link `/seller?ref=CODE`). A valid code from a link on any page is kept in the browser's `localStorage` for 30 days (code only), so it survives signing up or in, and is cleared once the application is sent. Shops approved earlier get one the next time the seller opens their dashboard.
 - A new seller can enter a code on their **first** application only; it is recorded as a `Referral` and can't be added or changed afterwards (resubmissions keep it).
 - Refused codes: unknown codes, codes of shops that aren't approved, and self-referral: the applicant and the referrer share the user account, email, phone (on the application or the account), payout account number, or the identical government ID photo. Payout account numbers are compared with a keyed hash (`payoutAccountHash`, HMAC with `DATA_ENCRYPTION_KEY`), never in plain text. The message never says which check matched.
 - Admins see who referred a shop (and how many shops it referred) on the shop page, and can cancel a referral with a reason.
-- Earnings (2% of the referred shop's item subtotals for 12 months, paid from TICSTO's commission) come after step 9 (NEEDS.md R.1–R.5).
+- **Referral credits** (`server/src/services/referralCredits.js`):
+  - **amount:** when an order of a referred shop completes (its payment is released to the seller), the referrer earns **2% of the item amount the seller keeps**. That's after any partial refund, never shipping, rounded half up, at the order's locked rate. It's paid out of TICSTO's commission;
+  - **how long:** credits are earned for **12 months from the day the referred shop was approved**. There's no limit on the number of referrals;
+  - **when paid:** each credit is held **30 days**, then included in the referrer's next daily payout. It goes in the **same transfer** as their own sales, as a separate line, and the **₦1,000 minimum** applies to the total;
+  - **refunds:** a refund on a completed order shrinks or reverses the credit. If the credit was already paid, the referrer owes it back, and it's taken from their next payouts (from their earnings, then their referral credits);
+  - **cancelled referrals:** an admin-cancelled referral earns nothing more, and its unpaid credits are reversed; paid ones stay;
+  - **what referrers see:** totals only, on the seller dashboard: shops referred, earned, on hold, ready, paid, reversed (`GET /api/seller/referrals`). Admins see the same totals on the shop page.
+- **Ledger:**
+
+  | Movement | Debit | Credit |
+  |---|---|---|
+  | Credit (`referral:<order>`) | Referral expense | Referral payable (referrer's shop) |
+  | Reversal, not yet paid | Referral payable | Referral expense |
+  | Reversal, already paid | Owed to seller (referrer owes it) | Referral expense |
+  | Paid in a payout | Referral payable (as part of "sent") | In transit |
 
 ## Orders, escrow and ledger
 

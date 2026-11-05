@@ -1,9 +1,12 @@
 import { business } from '../config/business.js';
-import { Order, Payout, PayoutRun, Shop, ShopVerification } from '../models/index.js';
+import { Order, Payout, PayoutRun, ReferralCredit, Shop, ShopVerification } from '../models/index.js';
 import { decryptString } from '../utils/encryption.js';
 import { HttpError } from '../utils/HttpError.js';
-import { accountBalances, recordPayoutPaid, recordPayoutReturned, recordPayoutSent } from './ledger.js';
+import { accountBalances, recordPayoutPaid, recordPayoutReturned, recordPayoutSent, recordReferralRecovery } from './ledger.js';
+import { releaseCreditsFromPayouts } from './referralCredits.js';
 import { checkAccountName } from './payoutAccount.js';
+import { sellerAvailableMinor } from './refunds.js';
+import { orderSellerNet } from './settlement.js';
 
 // Seller payouts through Flutterwave Transfers, TEST MODE ONLY (step 8).
 //
@@ -37,16 +40,26 @@ const SWITCHED_OFF = 'Payouts are switched off. Set PAYOUTS_ENABLED=true in serv
 
 // ---- Runs ----
 
-// Groups released, unpaid orders by seller and currency.
-async function owedBySeller() {
-  const orders = await Order.find({ 'escrow.status': 'released', payout: null, 'charge.currency': { $exists: true } }, { shop: 1, charge: 1 });
+// Groups released, unpaid orders and payable referral credits by shop and
+// currency (one payout per shop, decisions 8.1 and 9.7).
+async function owedBySeller(now) {
   const groups = new Map();
+  const group = (shopId, currency) => {
+    const key = `${shopId}:${currency}`;
+    if (!groups.has(key)) groups.set(key, { shopId, currency, orderIds: [], ordersMinor: 0, creditIds: [], referralMinor: 0 });
+    return groups.get(key);
+  };
+  const orders = await Order.find({ 'escrow.status': 'released', payout: null, 'charge.currency': { $exists: true } }, { shop: 1, charge: 1, settlement: 1 });
   for (const o of orders) {
-    const key = `${o.shop}:${o.charge.currency}`;
-    const g = groups.get(key) ?? { shopId: o.shop, currency: o.charge.currency, orderIds: [], amountMinor: 0 };
+    const g = group(o.shop, o.charge.currency);
     g.orderIds.push(o._id);
-    g.amountMinor += o.charge.sellerNetMinor;
-    groups.set(key, g);
+    g.ordersMinor += orderSellerNet(o); // after any partial refund
+  }
+  const credits = await ReferralCredit.find({ status: 'held', payout: null, payableAt: { $lte: now }, amountMinor: { $gt: 0 } }, { referrerShop: 1, currency: 1, amountMinor: 1 });
+  for (const c of credits) {
+    const g = group(c.referrerShop, c.currency);
+    g.creditIds.push(c._id);
+    g.referralMinor += c.amountMinor;
   }
   return [...groups.values()];
 }
@@ -80,34 +93,62 @@ export async function createPayoutRun({ flutterwave, by, now = new Date() } = {}
     throw err;
   }
 
-  for (const g of await owedBySeller()) {
+  for (const g of await owedBySeller(now)) {
     const shop = await Shop.findById(g.shopId);
-    const reason = await holdReason(shop, g.amountMinor, flutterwave);
+    // A refund on a completed order can leave the seller owing TICSTO (9.4):
+    // that comes out of their earnings first, then their referral credits.
+    const available = await sellerAvailableMinor(g.shopId, g.currency);
+    const earningsMinor = g.ordersMinor > 0 && available > 0 ? Math.min(g.ordersMinor, available) : 0;
+    const debtMinor = available < 0 ? -available : 0;
+    const recoveredMinor = Math.min(debtMinor, g.referralMinor);
+    const referralMinor = g.referralMinor - recoveredMinor;
+    const payable = earningsMinor + referralMinor;
+    if (payable <= 0) {
+      run.held.push({ shop: g.shopId, reason: 'refund_deduction', currency: g.currency, amountMinor: g.ordersMinor + g.referralMinor });
+      continue;
+    }
+    const reason = await holdReason(shop, payable, flutterwave);
     if (reason) {
-      run.held.push({ shop: g.shopId, reason, currency: g.currency, amountMinor: g.amountMinor });
+      run.held.push({ shop: g.shopId, reason, currency: g.currency, amountMinor: payable });
       continue;
     }
     const payout = await Payout.create({
       run: run._id,
       shop: shop._id,
       currency: g.currency,
-      amountMinor: g.amountMinor,
+      amountMinor: payable,
+      earningsMinor,
+      referralMinor,
       bankCode: shop.payout.bankCode,
       bankName: shop.payout.provider,
       accountName: shop.payout.accountName,
       accountLast4: shop.payout.accountLast4,
     });
-    // Claim the orders; one that another run claimed meanwhile is left out.
-    await Order.updateMany({ _id: { $in: g.orderIds }, payout: null }, { payout: payout._id });
-    const claimed = await Order.find({ payout: payout._id }, { charge: 1 });
-    const amountMinor = claimed.reduce((n, o) => n + o.charge.sellerNetMinor, 0);
-    if (!claimed.length) {
+    // Claim the orders and credits; any another run claimed meanwhile are left out.
+    if (earningsMinor > 0) await Order.updateMany({ _id: { $in: g.orderIds }, payout: null }, { payout: payout._id });
+    await ReferralCredit.updateMany({ _id: { $in: g.creditIds }, payout: null, status: 'held' }, { payout: payout._id });
+    const [claimedOrders, claimedCredits] = await Promise.all([
+      Order.find({ payout: payout._id }, { charge: 1, settlement: 1 }),
+      ReferralCredit.find({ payout: payout._id }, { amountMinor: 1 }),
+    ]);
+    const ordersClaimed = claimedOrders.reduce((n, o) => n + orderSellerNet(o), 0);
+    const earnings = earningsMinor > 0 ? ordersClaimed - (g.ordersMinor - earningsMinor) : 0;
+    const credits = claimedCredits.reduce((n, c) => n + c.amountMinor, 0);
+    const recovered = Math.min(debtMinor, credits);
+    const amountMinor = Math.max(0, earnings) + credits - recovered;
+    if (amountMinor <= 0) {
+      await Order.updateMany({ payout: payout._id }, { payout: null });
+      await ReferralCredit.updateMany({ payout: payout._id }, { payout: null });
       await Payout.deleteOne({ _id: payout._id });
       continue;
     }
-    payout.orders = claimed.map((o) => o._id);
+    payout.orders = claimedOrders.map((o) => o._id);
+    payout.referralCredits = claimedCredits.map((c) => c._id);
+    payout.earningsMinor = Math.max(0, earnings);
+    payout.referralMinor = credits - recovered;
     payout.amountMinor = amountMinor;
     await payout.save();
+    if (recovered > 0) await recordReferralRecovery(payout, recovered);
     run.payoutCount += 1;
     run.totalMinor += amountMinor;
     run.currency ??= g.currency;
@@ -126,6 +167,7 @@ export async function rejectPayoutRun(runId, adminId, reason) {
   const payouts = await Payout.find({ run: run._id, status: 'awaiting_approval' }, { _id: 1 });
   await Payout.updateMany({ _id: { $in: payouts.map((p) => p._id) } }, { status: 'cancelled', failureReason: 'Run rejected' });
   await Order.updateMany({ payout: { $in: payouts.map((p) => p._id) } }, { payout: null }); // back to owed
+  await releaseCreditsFromPayouts(payouts.map((p) => p._id));
   return run;
 }
 
@@ -141,6 +183,7 @@ async function stillPayable(payout) {
 async function cancelPayout(payout, why) {
   await Payout.updateOne({ _id: payout._id, status: 'awaiting_approval' }, { status: 'cancelled', failureReason: why });
   await Order.updateMany({ payout: payout._id }, { payout: null });
+  await releaseCreditsFromPayouts([payout._id]);
 }
 
 export async function approvePayoutRun(runId, adminId, { flutterwave, enabled }) {
@@ -232,7 +275,10 @@ export async function applyTransferStatus(transfer, { flutterwave }) {
   if (status === 'SUCCESSFUL') {
     const feeMinor = toMinor(transfer.fee);
     const done = await finishAttempt(payout, attempt.reference, { attempt: 'successful', payout: 'paid', message: transfer.message, extra: { paidAt: new Date(), feeMinor } });
-    if (done) await recordPayoutPaid(done, latest(done), feeMinor);
+    if (done) {
+      await recordPayoutPaid(done, latest(done), feeMinor);
+      await ReferralCredit.updateMany({ payout: done._id, status: 'held' }, { status: 'paid', paidAt: new Date() });
+    }
     return done ?? payout;
   }
   if (status === 'FAILED') {
@@ -301,7 +347,10 @@ export async function resolveUnknownPayout(payoutId, adminId, { outcome, note })
     { returnDocument: 'after' }
   );
   if (!done) throw new HttpError(409, 'Only a payout with an unknown result can be settled this way.');
-  if (outcome === 'paid') await recordPayoutPaid(done, attempt, 0);
+  if (outcome === 'paid') {
+    await recordPayoutPaid(done, attempt, 0);
+    await ReferralCredit.updateMany({ payout: done._id, status: 'held' }, { status: 'paid', paidAt: new Date() });
+  }
   else await recordPayoutReturned(done, attempt, `confirmed not sent by an admin: ${note}`);
   return done;
 }

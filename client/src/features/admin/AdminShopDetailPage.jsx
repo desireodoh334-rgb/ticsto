@@ -5,8 +5,11 @@ import Field from '../../components/form/Field.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import { api, errorText } from '../../api/client.js';
 import { countryName } from '../../utils/countries.js';
+import ActionLog from './ActionLog.jsx';
 import DocumentViewer from './DocumentViewer.jsx';
+import ReasonAction from './ReasonAction.jsx';
 import styles from './Admin.module.css';
+import { formatMoney } from '../../utils/money.js';
 
 const PAYOUT_METHODS = { bank: 'Bank account', mobile_money: 'Mobile money' };
 
@@ -106,7 +109,35 @@ export default function AdminShopDetailPage() {
         </section>
       </div>
 
+      {(shop.status === 'approved' || shop.status === 'suspended') && (
+        <section className={styles.review} aria-labelledby="suspension">
+          <h2 id="suspension">{shop.status === 'suspended' ? 'Suspended' : 'Suspend shop'}</h2>
+          {shop.status === 'suspended' ? (
+            <>
+              <p>
+                Suspended {shop.suspendedAt ? new Date(shop.suspendedAt).toLocaleString() : ''}
+                {shop.suspendReason ? `: ${shop.suspendReason}` : ''}
+              </p>
+              <ReasonAction path={`/admin/shops/${shop.id}/reinstate`} label="Reinstate shop" hint="Its products show again and it can take orders. Payouts resume." onDone={() => load()} />
+            </>
+          ) : (
+            <ReasonAction
+              path={`/admin/shops/${shop.id}/suspend`}
+              label="Suspend shop"
+              busyLabel="Suspending…"
+              hint="Its products disappear and it can’t take new orders. Money owed stays owed, payouts stop. The seller can still ship orders already paid."
+              onDone={() => load()}
+            />
+          )}
+        </section>
+      )}
+
       <ReferralSection shop={shop} onChanged={load} />
+
+      <section aria-labelledby="admin-actions">
+        <h2 id="admin-actions">Admin actions</h2>
+        <ActionLog actions={shop.actions} />
+      </section>
 
       {shop.status === 'pending' && (
         <section className={styles.review} aria-labelledby="decision">
@@ -167,6 +198,15 @@ function ReferralSection({ shop, onChanged }) {
             <dd>
               {shop.referralCode} ({shop.referredShopCount ?? 0} shop{shop.referredShopCount === 1 ? '' : 's'} referred)
             </dd>
+            {shop.referralTotals && (
+              <>
+                <dt>Referral credits</dt>
+                <dd>
+                  Earned {formatMoney(shop.referralTotals.earnedMinor, shop.referralTotals.currency)}, paid {formatMoney(shop.referralTotals.paidMinor, shop.referralTotals.currency)}, reversed{' '}
+                  {formatMoney(shop.referralTotals.reversedMinor, shop.referralTotals.currency)}
+                </dd>
+              </>
+            )}
           </>
         )}
         {r && (

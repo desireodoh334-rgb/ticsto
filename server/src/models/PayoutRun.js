@@ -7,7 +7,7 @@ import { cents } from './shared.js';
 export const PAYOUT_RUN_STATUSES = ['awaiting_approval', 'approved', 'rejected'];
 
 // Sellers left out of a run, and why (their money stays owed).
-export const HOLD_REASONS = ['below_minimum', 'shop_not_approved', 'no_bank', 'account_review', 'name_mismatch', 'name_check_failed'];
+export const HOLD_REASONS = ['below_minimum', 'shop_not_approved', 'no_bank', 'account_review', 'name_mismatch', 'name_check_failed', 'refund_deduction'];
 
 const heldSchema = new mongoose.Schema(
   {

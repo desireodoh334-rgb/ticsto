@@ -22,6 +22,9 @@ const userSchema = new mongoose.Schema(
     // Sign-in tokens carry this number; raising it signs the user out
     // everywhere (e.g. after `npm run reset-password`).
     sessionVersion: { type: Number, default: 0, min: 0 },
+    // Set when an admin bans the account (isActive: false); admins only
+    bannedAt: Date,
+    banReason: { type: String, trim: true },
     passwordChangedAt: Date,
   },
   {

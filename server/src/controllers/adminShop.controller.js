@@ -2,6 +2,8 @@ import mongoose from 'mongoose';
 import { SHOP_STATUSES } from '../models/Shop.js';
 import { Referral, Shop, ShopVerification, User } from '../models/index.js';
 import { cancelReferral, ensureReferralCode } from '../services/referrals.js';
+import { referrerTotals } from '../services/referralCredits.js';
+import { adminActionsFor, logAdminAction } from '../services/adminLog.js';
 import { getPrivate } from '../services/privateStorage.js';
 import { HttpError } from '../utils/HttpError.js';
 
@@ -35,17 +37,23 @@ export async function listShops(req, res) {
 export async function getShop(req, res) {
   const shop = await Shop.findById(shopId(req)).populate('owner', 'name email').populate('reviewedBy', 'name');
   if (!shop) throw new HttpError(404, 'Shop not found.');
-  const [verification, referral, referredCount] = await Promise.all([
+  const [verification, referral, referredCount, actions] = await Promise.all([
     ShopVerification.findOne({ shop: shop.id }),
     Referral.findOne({ referredShop: shop.id }).populate('referrerShop', 'name slug'),
     Referral.countDocuments({ referrerShop: shop.id, status: 'active' }),
+    adminActionsFor('shop', shop._id),
   ]);
+  const referralTotals = shop.referralCode ? await referrerTotals(shop._id) : null;
 
   res.json({
     shop: {
       ...adminListItem(shop),
       referralCode: shop.referralCode,
+      suspendedAt: shop.suspendedAt,
+      suspendReason: shop.suspendReason,
+      actions,
       referredShopCount: referredCount,
+      referralTotals,
       referral: referral && {
         code: referral.code,
         status: referral.status,
@@ -110,6 +118,7 @@ export async function approveShop(req, res) {
   // The owner becomes a seller. Admins never apply, so only buyers are promoted.
   await User.updateOne({ _id: shop.owner, role: 'buyer' }, { role: 'seller' });
   await ensureReferralCode(shop);
+  await logAdminAction(req.user, 'shop_approved', 'shop', shop._id);
   res.json({ shop: { id: shop.id, status: shop.status, reviewedAt: shop.reviewedAt } });
 }
 
@@ -120,6 +129,7 @@ export async function rejectShop(req, res) {
     { returnDocument: 'after' }
   );
   if (!shop) throw new HttpError(409, 'Only shops waiting for review can be rejected.');
+  await logAdminAction(req.user, 'shop_rejected', 'shop', shop._id, { reason: shop.rejectionReason });
   res.json({ shop: { id: shop.id, status: shop.status, reviewedAt: shop.reviewedAt, rejectionReason: shop.rejectionReason } });
 }
 
@@ -127,5 +137,6 @@ export async function rejectShop(req, res) {
 // person. The referrer earns nothing from this shop from then on.
 export async function cancelShopReferral(req, res) {
   const referral = await cancelReferral(shopId(req), req.user.id, req.body.reason);
+  await logAdminAction(req.user, 'referral_cancelled', 'shop', referral.referredShop, { reason: req.body.reason, details: { code: referral.code } });
   res.json({ referral: { code: referral.code, status: referral.status, cancelledAt: referral.cancelledAt, cancelReason: referral.cancelReason } });
 }

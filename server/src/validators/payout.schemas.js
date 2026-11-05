@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { reason } from './admin.schemas.js';
 
 export const payoutAccountSchema = z.object({
   bankCode: z.string({ error: 'Choose your bank from the list.' }).trim().min(1, 'Choose your bank from the list.').max(20),
@@ -11,7 +12,7 @@ export const payoutAccountSchema = z.object({
 });
 
 export const rejectRunSchema = z.object({
-  reason: z.string({ error: 'Say why the run is rejected.' }).trim().min(3, 'Say why the run is rejected.').max(1000),
+  reason,
 });
 
 export const resolveSchema = z.object({

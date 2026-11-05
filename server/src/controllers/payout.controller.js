@@ -3,8 +3,10 @@ import { business } from '../config/business.js';
 import { Payout, PayoutRun, Shop } from '../models/index.js';
 import { bankList } from '../services/banks.js';
 import { approvePayoutAccount, setPayoutAccount } from '../services/payoutAccount.js';
+import { referrerTotals } from '../services/referralCredits.js';
 import { approvePayoutRun, createPayoutRun, rejectPayoutRun, resolveUnknownPayout, retryPayout, sellerPayoutTotals } from '../services/payouts.js';
 import { HttpError } from '../utils/HttpError.js';
+import { logAdminAction } from '../services/adminLog.js';
 
 const deps = (req) => ({ flutterwave: req.app.locals.flutterwave, enabled: req.app.locals.payoutsEnabled });
 const validId = (id, what) => {
@@ -19,6 +21,7 @@ const HOLD_TEXT = {
   account_review: 'Payout account changed; waiting for admin approval',
   name_mismatch: 'Account name doesn’t match the seller; waiting for admin review',
   name_check_failed: 'Couldn’t check the account name with Flutterwave; tried again next run',
+  refund_deduction: 'Owes TICSTO for a refund on a completed order; recovered from future earnings',
 };
 
 function payoutView(p) {
@@ -27,6 +30,8 @@ function payoutView(p) {
     status: p.status,
     currency: p.currency,
     amountMinor: p.amountMinor,
+    earningsMinor: p.amountMinor - (p.referralMinor ?? 0),
+    referralMinor: p.referralMinor ?? 0,
     feeMinor: p.feeMinor,
     orderCount: p.orders?.length ?? 0,
     bankName: p.bankName,
@@ -133,25 +138,36 @@ export async function createRunNow(req, res) {
 
 export async function approveRun(req, res) {
   const run = await approvePayoutRun(validId(req.params.id, 'Payout run'), req.user.id, deps(req));
+  await logAdminAction(req.user, 'payout_run_approved', 'payout_run', run._id, { details: { day: run.day } });
   res.json({ run: { id: run.id, status: run.status } });
 }
 
 export async function rejectRun(req, res) {
   const run = await rejectPayoutRun(validId(req.params.id, 'Payout run'), req.user.id, req.body.reason);
+  await logAdminAction(req.user, 'payout_run_rejected', 'payout_run', run._id, { reason: req.body.reason, details: { day: run.day } });
   res.json({ run: { id: run.id, status: run.status } });
 }
 
 export async function retry(req, res) {
   const payout = await retryPayout(validId(req.params.id, 'Payout'), deps(req));
+  await logAdminAction(req.user, 'payout_retried', 'payout', payout._id);
   res.json({ payout: payoutView(payout) });
 }
 
 export async function resolveUnknown(req, res) {
   const payout = await resolveUnknownPayout(validId(req.params.id, 'Payout'), req.user.id, req.body);
+  await logAdminAction(req.user, 'payout_settled', 'payout', payout._id, { reason: req.body.note, details: { outcome: req.body.outcome } });
   res.json({ payout: payoutView(payout) });
 }
 
 export async function approveAccount(req, res) {
   const shop = await approvePayoutAccount(validId(req.params.id, 'Shop'), req.user.id);
+  await logAdminAction(req.user, 'payout_account_approved', 'shop', shop._id);
   res.json({ account: payoutAccountView(shop) });
+}
+
+// The referrer's referral totals only (decision R.3): earned, on hold, ready
+// for the next payout, paid, reversed, and how many shops they referred.
+export async function myReferrals(req, res) {
+  res.json({ totals: await referrerTotals(req.shop._id), minimumMinor: business.payoutMinimumMinor });
 }

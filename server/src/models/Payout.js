@@ -38,7 +38,12 @@ const payoutSchema = new mongoose.Schema(
     orders: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Order' }],
 
     currency: currencyCode({ required: true }),
+    // amountMinor = earningsMinor (the seller's own sales) + referralMinor
+    // (referral credits), shown to the seller as separate lines (9.7)
     amountMinor: cents({ required: true, min: 1 }),
+    earningsMinor: cents(),
+    referralMinor: cents({ default: 0 }),
+    referralCredits: [{ type: mongoose.Schema.Types.ObjectId, ref: 'ReferralCredit' }],
 
     // Where it goes, as it was when the run was made (bank account number is
     // decrypted only when sending)

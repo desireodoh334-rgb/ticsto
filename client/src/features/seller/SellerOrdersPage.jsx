@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import Alert from '../../components/Alert.jsx';
 import StatusBadge from '../../components/StatusBadge.jsx';
 import Field from '../../components/form/Field.jsx';
@@ -112,9 +112,16 @@ function OrderCard({ order, onChange }) {
             <dd>{formatMoney(c.totalMinor, c.currency)}</dd>
             <dt>TICSTO commission</dt>
             <dd>−{formatMoney(c.commissionMinor, c.currency)}</dd>
+            {order.settlement && (
+              <>
+                <dt>Refunded to the buyer</dt>
+                <dd>−{formatMoney(order.settlement.refundMinor, c.currency)}</dd>
+              </>
+            )}
             <dt>You receive</dt>
             <dd>
-              <strong>{formatMoney(c.sellerNetMinor, c.currency)}</strong>
+              <strong>{formatMoney(order.settlement ? order.settlement.sellerNetMinor : c.sellerNetMinor, c.currency)}</strong>
+              {order.settlement && <span className={styles.note}> (commission {formatMoney(order.settlement.commissionMinor, c.currency)})</span>}
             </dd>
           </dl>
         ) : (
@@ -126,6 +133,11 @@ function OrderCard({ order, onChange }) {
       {order.trackingNote && (
         <p className={styles.note}>
           Tracking note: <span className={styles.preLine}>{order.trackingNote}</span>
+        </p>
+      )}
+      {order.status === 'disputed' && (
+        <p>
+          <Link to={`/orders/${order.id}/dispute`}>Respond to the buyer’s problem report (you have 3 days)</Link>
         </p>
       )}
       {order.status === 'paid' && !order.refundHold && <ShipForm order={order} onShipped={onChange} />}

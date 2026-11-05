@@ -430,7 +430,7 @@ describe('verifying a payment', () => {
     await hook(second.id);
     await hook(second.id);
     console.warn = warn;
-    const flagged = await Order.find({ 'flags.type': 'refund_needed' });
+    const flagged = await Order.find({ 'flags.type': 'duplicate_payment' });
     assert.equal(flagged.length, 1, 'one refund for the one extra payment');
     assert.equal(flagged[0].flags.length, 1);
     assert.match(flagged[0].flags[0].reason, /Paid twice: Flutterwave transaction 4242/);
@@ -460,12 +460,16 @@ describe('verifying a payment', () => {
     } finally {
       console.warn = warn;
     }
-    const orders = await Order.find({ checkoutId: checkout.checkoutId });
-    assert.ok(orders.every((o) => o.status === 'pending_payment' && o.flags.filter((f) => f.type === 'payment_mismatch').length === 1));
+    const orders = await Order.find({ checkoutId: checkout.checkoutId }).sort({ _id: 1 });
+    assert.ok(orders.every((o) => o.status === 'pending_payment'));
+    // One flag per payment that arrived, on the checkout's first order, with what was paid.
+    const flags = orders.flatMap((o) => o.flags);
+    assert.deepEqual(flags.map((f) => [f.type, f.flwTransactionId, f.currency]), [['payment_mismatch', '11', 'NGN'], ['payment_mismatch', '12', 'USD']]);
+    assert.equal(flags[0].amountMinor, checkout.charge.totalMinor - 100);
 
     await makeUser('admin@example.com', 'admin');
     const flagged = await request(app).get('/api/admin/orders/flagged').set('Cookie', await login('admin@example.com'));
-    assert.equal(flagged.body.orders.length, 2, 'admins see mismatched payments');
+    assert.equal(flagged.body.orders.length, 1, 'admins see mismatched payments');
     assert.equal(flagged.body.orders[0].charge.currency, 'NGN');
   });
 

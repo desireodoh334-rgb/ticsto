@@ -2,6 +2,7 @@ import { business } from '../config/business.js';
 import { Dispute, Order } from '../models/index.js';
 import { HttpError } from '../utils/HttpError.js';
 import { recordRelease } from './ledger.js';
+import { creditReferral } from './referralCredits.js';
 import { plural } from '../utils/plural.js';
 
 // Escrow after payment:
@@ -65,7 +66,10 @@ async function release(order, now) {
     },
     { returnDocument: 'after' }
   );
-  if (released) await recordRelease(released, { reason });
+  if (released) {
+    await recordRelease(released, { reason });
+    await creditReferral(released);
+  }
   return released;
 }
 
@@ -118,7 +122,8 @@ export async function openDispute(orderId, buyerId, { reason, description }) {
     if (current.status === 'completed') throw new HttpError(409, 'Payment for this order has already been released to the seller. Please contact TICSTO support.');
     throw new HttpError(409, 'You can report a problem once the order is paid.');
   }
-  const dispute = await Dispute.create({ order: order._id, buyer: buyerId, shop: order.shop, reason, description });
+  // The seller has 3 days to respond; an admin can decide at any time (9.3).
+  const dispute = await Dispute.create({ order: order._id, buyer: buyerId, shop: order.shop, reason, description, sellerRespondBy: new Date(now.getTime() + 3 * DAY_MS) });
   console.warn(`[orders] DISPUTE opened for order ${order.orderNumber}: escrow frozen`);
   return { order, dispute };
 }

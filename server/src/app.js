@@ -12,6 +12,10 @@ import sellerOrderRoutes from './routes/sellerOrder.routes.js';
 import { cloudinaryStore } from './services/imageStore.js';
 import { checkoutRoutes } from './routes/checkout.routes.js';
 import { payoutRoutes } from './routes/payout.routes.js';
+import { disputeRoutes } from './routes/dispute.routes.js';
+import { reviewRoutes } from './routes/review.routes.js';
+import { listingReportRoutes } from './routes/listingReport.routes.js';
+import { blogRoutes } from './blog/routes.js';
 import { flutterwaveClient } from './services/flutterwave.js';
 import { loadUser } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
@@ -37,6 +41,10 @@ export function createApp({ authRateLimit, applyRateLimit, checkoutRateLimit, im
   app.use('/api/seller/orders', sellerOrderRoutes);
   app.use('/api', checkoutRoutes({ checkoutRateLimit }));
   app.use('/api', payoutRoutes());
+  app.use('/api', disputeRoutes());
+  app.use('/api', reviewRoutes());
+  app.use('/api', listingReportRoutes());
+  app.use(blogRoutes());
   app.use('/api/admin', adminRoutes);
 
   app.use(notFound);

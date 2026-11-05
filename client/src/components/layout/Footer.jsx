@@ -34,7 +34,8 @@ const COLUMNS = [
   },
   {
     title: 'TICSTO',
-    links: [page('about'), page('contact'), page('faq')],
+    // The blog is server-rendered, so it's a full page load, not an app route.
+    links: [page('about'), page('contact'), page('faq'), { to: '/blog', label: 'Blog', page: true }],
   },
   {
     title: 'Policies',
@@ -61,7 +62,7 @@ export default function Footer() {
                 <ul className={styles.links}>
                   {col.links.map((l) => (
                     <li key={l.to}>
-                      <Link to={l.to}>{l.label}</Link>
+                      {l.page ? <a href={l.to}>{l.label}</a> : <Link to={l.to}>{l.label}</Link>}
                     </li>
                   ))}
                 </ul>

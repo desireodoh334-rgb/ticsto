@@ -7,6 +7,7 @@ import { countryName } from '../../utils/countries.js';
 import ProductCard from '../products/ProductCard.jsx';
 import productStyles from '../products/Products.module.css';
 import styles from './ShopPage.module.css';
+import ReviewList from '../reviews/ReviewList.jsx';
 
 export default function ShopPage() {
   const { slug } = useParams();
@@ -50,6 +51,7 @@ export default function ShopPage() {
                 ))}
               </ul>
             )}
+            <ReviewList path={`/shops/${state.shop.slug}/reviews`} showProduct />
           </>
         )}
       </div>

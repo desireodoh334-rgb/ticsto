@@ -50,6 +50,8 @@ const shopSchema = new mongoose.Schema(
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     reviewedAt: Date,
     rejectionReason: { type: String, trim: true },
+    suspendedAt: Date,
+    suspendReason: { type: String, trim: true }, // admins only
 
     payout: payoutDetailsSchema,
 

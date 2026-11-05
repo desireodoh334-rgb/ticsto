@@ -2,9 +2,11 @@ import { useState } from 'react';
 import Alert from '../../components/Alert.jsx';
 import Field from '../../components/form/Field.jsx';
 import { api, errorText } from '../../api/client.js';
-import { formatDate, formatDateTime } from '../../utils/money.js';
+import { Link } from 'react-router';
+import { formatDate, formatDateTime, formatMoney } from '../../utils/money.js';
 import styles from './Account.module.css';
 import { pluralOr } from '../../utils/plural.js';
+import OrderReviews from '../reviews/OrderReviews.jsx';
 
 const REASONS = [
   { value: 'not_received', label: 'It hasn’t arrived' },
@@ -24,7 +26,11 @@ function statusText(o) {
     case 'completed':
       return o.deliveredAt ? `You confirmed delivery on ${formatDate(o.deliveredAt)}. Payment was released to the seller.` : `Completed. Payment was released to the seller on ${formatDate(o.escrow.releasedAt)}.`;
     case 'disputed':
-      return 'You reported a problem. Payment to the seller is on hold while TICSTO looks into it. We’ll contact you.';
+      return 'You reported a problem. Payment to the seller is on hold while TICSTO looks into it.';
+    case 'refunded':
+      return 'This order was refunded in full. The refund goes back to the way you paid; banks can take a few days to show it.';
+    case 'partially_refunded':
+      return `Part of this order was refunded${o.refundedMinor && o.charge ? ` (${formatMoney(o.refundedMinor, o.charge.currency)})` : ''}. The refund goes back to the way you paid.`;
     default:
       return null;
   }
@@ -53,6 +59,12 @@ export default function OrderActions({ order, onChange }) {
   return (
     <div className={styles.orderActions}>
       <p className={styles.muted}>{text}</p>
+      {order.status === 'completed' && <OrderReviews orderId={order.id} />}
+      {order.status === 'disputed' && (
+        <p>
+          <Link to={`/orders/${order.id}/dispute`}>See the problem report: messages and photos</Link>
+        </p>
+      )}
       {order.trackingNote && <p className={styles.muted}>Seller’s tracking note: {order.trackingNote}</p>}
       {state.error && !state.fields && <Alert variant="error" title={state.error} />}
 
