@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { migratePayoutRunIndexes } from '../models/PayoutRun.js';
 
 const RETRY_DELAY_MS = 5000;
 const STATES = ['disconnected', 'connected', 'connecting', 'disconnecting'];
@@ -17,6 +18,7 @@ export async function connectDB(uri) {
   try {
     await mongoose.connect(uri, { serverSelectionTimeoutMS: 5000 });
     console.log(`[db] Connected to MongoDB (${mongoose.connection.name})`);
+    await migratePayoutRunIndexes().catch((err) => console.error(`[db] Payout run index update failed: ${err.message}`));
   } catch (err) {
     if (stopping) return;
     console.error(`[db] Could not connect to MongoDB: ${err.message}`);

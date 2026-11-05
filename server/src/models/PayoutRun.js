@@ -21,8 +21,11 @@ const heldSchema = new mongoose.Schema(
 
 const payoutRunSchema = new mongoose.Schema(
   {
-    // Calendar day in Lagos, YYYY-MM-DD; at most one run per day
-    day: { type: String, required: true, unique: true },
+    // Calendar day in Lagos, YYYY-MM-DD. At most one active run per day
+    // (waiting, approved or sent); a rejected run that sent nothing stops
+    // counting, so the day can be run again.
+    day: { type: String, required: true },
+    active: { type: Boolean, default: true },
     status: { type: String, enum: PAYOUT_RUN_STATUSES, default: 'awaiting_approval' },
     payoutCount: { type: Number, default: 0 },
     totalMinor: cents({ default: 0 }),
@@ -37,5 +40,16 @@ const payoutRunSchema = new mongoose.Schema(
 );
 
 payoutRunSchema.index({ status: 1, createdAt: -1 });
+payoutRunSchema.index({ day: 1 }, { unique: true, partialFilterExpression: { active: true }, name: 'one_active_run_per_day' });
 
 export const PayoutRun = mongoose.model('PayoutRun', payoutRunSchema);
+
+// Databases made before rejected runs could be re-run have a plain unique
+// index on day, and runs without "active". Run once at startup.
+export async function migratePayoutRunIndexes() {
+  await PayoutRun.updateMany({ active: { $exists: false }, status: 'rejected' }, { active: false });
+  await PayoutRun.updateMany({ active: { $exists: false } }, { active: true });
+  const indexes = await PayoutRun.collection.indexes().catch(() => []);
+  if (indexes.some((i) => i.name === 'day_1' && i.unique)) await PayoutRun.collection.dropIndex('day_1');
+  await PayoutRun.createIndexes();
+}
