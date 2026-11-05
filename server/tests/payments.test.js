@@ -95,6 +95,12 @@ describe('test mode only', () => {
     (await load({ TEST_FALLBACK_NGN_RATE: '1600' }, 'fallback-ok'))();
   });
 
+  test('FLW_TEST_TRANSFER_SUFFIX must be a Flutterwave test suffix', async () => {
+    assert.throws(await load({ FLW_TEST_TRANSFER_SUFFIX: '_HACK' }, 'suffix-bad'), /FLW_TEST_TRANSFER_SUFFIX/);
+    (await load({ FLW_TEST_TRANSFER_SUFFIX: '_PMCKDU_1' }, 'suffix-ok'))();
+    (await load({ FLW_TEST_TRANSFER_SUFFIX: '_ST_F' }, 'suffix-fail'))();
+  });
+
   test('a manual rate is refused in production', async () => {
     assert.throws(await load({ NODE_ENV: 'production', FX_MANUAL_NGN_PER_USD: '1500' }, 'manual-prod'), /FX_MANUAL_NGN_PER_USD/);
   });

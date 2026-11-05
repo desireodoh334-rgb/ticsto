@@ -264,7 +264,7 @@ Backend: `server/src/services/payouts.js`. Pages: **Seller › Payouts** (owed /
   | Failed / refused / not sent (`payout-failed:<payout>:<reference>`) | In transit | Owed to seller |
   | Transfer fee (`transfer-fee:<payout>`) | Flutterwave fees | Buyer payments (Flutterwave balance) |
 
-- **Testing**: transfers in Flutterwave's test mode go to their published test accounts and may stay pending; real-world transfers wait for deployment and your go-ahead (decision 8.9).
+- **Testing**: in test mode, Flutterwave leaves transfers PENDING unless the reference ends in `_PMCK` (success) or `_ST_F` (failure), optionally with `DU_<minutes>` (e.g. `_PMCKDU_1`). Set `FLW_TEST_TRANSFER_SUFFIX` to one of those; it's added to TICSTO's reference only while every `FLW_*` key is a test key, and refused at startup if it's anything else. Use Flutterwave's test bank account (Access Bank `044`, `0690000031`). Its account name won't match a test seller, so approve the account once in Admin › Payouts › "Payout accounts to review". Real-world transfers wait for deployment and your go-ahead (decision 8.9).
 
 ## Referral codes (program step 1 of 2)
 

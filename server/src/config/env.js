@@ -33,6 +33,11 @@ export const env = Object.freeze({
     secretKey: process.env.FLW_SECRET_KEY,
     encryptionKey: process.env.FLW_ENCRYPTION_KEY,
     webhookHash: process.env.FLW_WEBHOOK_HASH,
+    // TEST MODE ONLY: Flutterwave keeps test transfers PENDING unless the
+    // reference ends in _PMCK (succeeds) or _ST_F (fails), optionally with
+    // DU_<minutes> for the delay, e.g. _PMCKDU_1. Ignored unless every key is
+    // a test key.
+    testTransferSuffix: process.env.FLW_TEST_TRANSFER_SUFFIX || undefined,
   },
   // Development/testing only: a fixed NGN-per-US$ rate used instead of
   // Flutterwave's. Refused in production.
@@ -44,6 +49,15 @@ export const env = Object.freeze({
   // "true": runs can be created and reviewed, but nothing is sent.
   payoutsEnabled: process.env.PAYOUTS_ENABLED === 'true',
 });
+
+export const TEST_TRANSFER_SUFFIX = /^_(PMCK|ST_F)(DU_\d{1,3})?$/;
+
+// The suffix for test transfer references, or '' (always '' unless every
+// Flutterwave key is a test key, so it can never touch a live transfer).
+export function testTransferSuffix() {
+  const s = env.flutterwave.testTransferSuffix;
+  return s && TEST_TRANSFER_SUFFIX.test(s) && allFlutterwaveKeysAreTest() ? s : '';
+}
 
 const TEST_PREFIXES = { secretKey: 'FLWSECK_TEST-', publicKey: 'FLWPUBK_TEST-', encryptionKey: 'FLWSECK_TEST' };
 
@@ -92,6 +106,9 @@ export function assertPaymentConfig() {
   if (encryptionKey && !encryptionKey.startsWith('FLWSECK_TEST')) problems.push('FLW_ENCRYPTION_KEY is not a test key (must start with FLWSECK_TEST)');
   if (env.fxManualNgnPerUsd && env.isProduction) problems.push('FX_MANUAL_NGN_PER_USD must not be set in production');
   if (env.fxManualNgnPerUsd && !(Number(env.fxManualNgnPerUsd) > 0)) problems.push('FX_MANUAL_NGN_PER_USD must be a positive number');
+  if (env.flutterwave.testTransferSuffix && !TEST_TRANSFER_SUFFIX.test(env.flutterwave.testTransferSuffix)) {
+    problems.push('FLW_TEST_TRANSFER_SUFFIX must be _PMCK or _ST_F, optionally followed by DU_<minutes> (e.g. _PMCKDU_1)');
+  }
   if (!(env.testFallbackNgnRate >= 100 && env.testFallbackNgnRate <= 100_000)) problems.push('TEST_FALLBACK_NGN_RATE must be a number between 100 and 100000 (NGN per US$1)');
   if (problems.length) {
     throw new Error(`Refusing to start: ${problems.join('; ')}. TICSTO only uses Flutterwave test mode.`);
