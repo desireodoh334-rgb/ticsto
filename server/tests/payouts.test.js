@@ -11,6 +11,7 @@ import { recordPayment, recordRelease } from '../src/services/ledger.js';
 import { checkProcessingPayouts, createPayoutRun, sellerPayoutTotals } from '../src/services/payouts.js';
 import { payoutAccountHash } from '../src/services/referrals.js';
 import { encryptString } from '../src/utils/encryption.js';
+import { env } from '../src/config/env.js';
 import { hashPassword } from '../src/utils/password.js';
 
 const flw = fakeFlutterwave();
@@ -398,5 +399,36 @@ describe('pages', () => {
     assert.equal(detail.body.run.held[0].reason, 'name_mismatch');
     assert.match(detail.body.run.held[0].reasonText, /doesn’t match/);
     assert.equal((await request(app).get('/api/admin/payouts').set('Cookie', await a.cookie())).status, 403);
+  });
+});
+
+describe('test-mode transfer suffix (FLW_TEST_TRANSFER_SUFFIX)', () => {
+  const TEST_KEYS = { secretKey: 'FLWSECK_TEST-abc-X', publicKey: 'FLWPUBK_TEST-abc-X', encryptionKey: 'FLWSECK_TEST1234' };
+  const saved = { ...env.flutterwave };
+  after(() => {
+    for (const k of Object.keys(env.flutterwave)) delete env.flutterwave[k];
+    Object.assign(env.flutterwave, saved);
+  });
+
+  test('added to the reference only when every key is a test key', async () => {
+    const { shop } = await seller('ada');
+    await releasedOrder(shop, 200_000);
+    Object.assign(env.flutterwave, TEST_KEYS, { testTransferSuffix: '_PMCKDU_1' });
+    const run = await createPayoutRun({ ...deps, now: DAY1 });
+    await approve(run);
+    const payout = await onlyPayout();
+    assert.equal(flw.transferRequests[0].reference, `ticsto-po-${payout.id}-1_PMCKDU_1`);
+    flw.setTransferStatus(payout.attempts[0].flutterwaveTransferId, 'SUCCESSFUL');
+    await checkProcessingPayouts(deps);
+    assert.equal((await onlyPayout()).status, 'paid');
+  });
+
+  test('never with a live key', async () => {
+    const { shop } = await seller('ada');
+    await releasedOrder(shop, 200_000);
+    Object.assign(env.flutterwave, TEST_KEYS, { secretKey: 'FLWSECK-live-X', testTransferSuffix: '_PMCK' });
+    const run = await createPayoutRun({ ...deps, now: DAY1 });
+    await approve(run);
+    assert.match(flw.transferRequests[0].reference, /^ticsto-po-[0-9a-f]{24}-1$/);
   });
 });

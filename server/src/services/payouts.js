@@ -1,6 +1,7 @@
 import { business } from '../config/business.js';
 import { Order, Payout, PayoutRun, ReferralCredit, Shop, ShopVerification } from '../models/index.js';
 import { decryptString } from '../utils/encryption.js';
+import { testTransferSuffix } from '../config/env.js';
 import { HttpError } from '../utils/HttpError.js';
 import { accountBalances, recordPayoutPaid, recordPayoutReturned, recordPayoutSent, recordReferralRecovery } from './ledger.js';
 import { releaseCreditsFromPayouts } from './referralCredits.js';
@@ -209,7 +210,8 @@ const latest = (payout) => payout.attempts[payout.attempts.length - 1];
 // Sends one transfer attempt. `from` is the status it must currently have.
 async function sendPayout(payout, by, { flutterwave }) {
   const from = by === 'run' ? 'awaiting_approval' : 'failed';
-  const reference = `ticsto-po-${payout._id}-${payout.attempts.length + 1}`;
+  // In test mode, an optional suffix makes Flutterwave finish the transfer (FLW_TEST_TRANSFER_SUFFIX).
+  const reference = `ticsto-po-${payout._id}-${payout.attempts.length + 1}${testTransferSuffix()}`;
   const claimed = await Payout.findOneAndUpdate(
     { _id: payout._id, status: from, 'attempts.reference': { $ne: reference } },
     { $set: { status: 'processing', failureReason: null }, $push: { attempts: { reference, status: 'sending', by } } },
