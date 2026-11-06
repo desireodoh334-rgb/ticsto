@@ -28,6 +28,7 @@ const DATA = {
     { id: 'b2', name: 'Bola Shoes', totalMinor: 100_000, orders: 1 },
   ],
   needsYou: { shops: 2, products: 0, disputes: 1, reports: 0, payoutAccounts: 0, payoutRuns: 1 },
+  checks: { escrowLedgerMinor: 120_000, escrowDifferenceMinor: 0 },
 };
 
 const EMPTY = {
@@ -85,6 +86,17 @@ describe('admin dashboard', () => {
     expect(shops).toEqual(['Ada Fabrics', 'Bola Shoes']);
     expect(screen.getByText(/new buyers/).textContent).toMatch(/4 new buyers/);
     expect(screen.getByText(/new seller$/).textContent).toMatch(/1 new seller/);
+  });
+
+  test('warns on the escrow card when the ledger doesn’t match the orders', async () => {
+    api.mockResolvedValue({ ...DATA, checks: { escrowLedgerMinor: 6_525_000, escrowDifferenceMinor: 2_325_000 } });
+    show();
+    const card = await screen.findByRole('article', { name: 'In escrow' });
+    expect(card.textContent).toContain('The ledger’s escrow balance is ₦23,250.00 higher. Run npm run check:escrow');
+    cleanup();
+    api.mockResolvedValue(DATA);
+    show();
+    expect((await screen.findByRole('article', { name: 'In escrow' })).textContent).not.toContain('ledger');
   });
 
   test('friendly empty states when there is nothing yet', async () => {

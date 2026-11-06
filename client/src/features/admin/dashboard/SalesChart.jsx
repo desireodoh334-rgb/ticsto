@@ -1,29 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { BarChart3 } from 'lucide-react';
+import { monotonePath } from './chartPath.js';
 import { longDay, naira, nairaCompact, niceMax, shortDay } from './format.js';
 import styles from './Dashboard.module.css';
 
 const HEIGHT = 260;
 const PAD = { top: 16, right: 16, bottom: 32, left: 64 };
-
-// Monotone cubic curve through the points (no overshoot below zero).
-function smoothPath(points) {
-  if (points.length < 2) return '';
-  const n = points.length;
-  const dx = points.slice(1).map((p, i) => p.x - points[i].x);
-  const slope = points.slice(1).map((p, i) => (p.y - points[i].y) / dx[i]);
-  const m = points.map((_, i) => {
-    if (i === 0) return slope[0];
-    if (i === n - 1) return slope[n - 2];
-    return slope[i - 1] * slope[i] <= 0 ? 0 : (slope[i - 1] + slope[i]) / 2;
-  });
-  let d = `M${points[0].x},${points[0].y}`;
-  for (let i = 0; i < n - 1; i++) {
-    const h = dx[i] / 3;
-    d += ` C${points[i].x + h},${points[i].y + m[i] * h} ${points[i + 1].x - h},${points[i + 1].y - m[i + 1] * h} ${points[i + 1].x},${points[i + 1].y}`;
-  }
-  return d;
-}
 
 // Sales over time: an area chart in brand red, hand-built in SVG (no chart
 // library). Hover, or focus it and use the arrow keys, to read each day.
@@ -48,7 +30,7 @@ export default function SalesChart({ points }) {
   const x = (i) => PAD.left + (data.length === 1 ? innerW / 2 : (i / (data.length - 1)) * innerW);
   const y = (v) => PAD.top + innerH - (v / max) * innerH;
   const coords = data.map((p, i) => ({ x: x(i), y: y(p.totalMinor) }));
-  const line = smoothPath(coords);
+  const line = monotonePath(coords);
   const area = line && `${line} L${coords.at(-1).x},${PAD.top + innerH} L${coords[0].x},${PAD.top + innerH} Z`;
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * max);
   const labelEvery = points.length > 14 ? Math.ceil(points.length / 7) : 1;
