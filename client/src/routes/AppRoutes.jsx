@@ -1,7 +1,7 @@
+import { lazy, Suspense } from 'react';
 import { Route, Routes } from 'react-router';
 import Layout from '../components/layout/Layout.jsx';
 import AreaLayout from '../components/layout/AreaLayout.jsx';
-import PageShell from '../components/PageShell.jsx';
 import HomePage from '../features/home/HomePage.jsx';
 import NotFoundPage from '../features/home/NotFoundPage.jsx';
 import LoginPage from '../features/auth/LoginPage.jsx';
@@ -37,6 +37,8 @@ import SellerReviewsPage from '../features/seller/SellerReviewsPage.jsx';
 import AdminReviewsPage from '../features/admin/AdminReviewsPage.jsx';
 import AdminReportsPage from '../features/admin/AdminReportsPage.jsx';
 import AdminBlogPage from '../features/admin/AdminBlogPage.jsx';
+// Admin only, so its code (charts, icons) loads when an admin opens it.
+const AdminDashboardPage = lazy(() => import('../features/admin/dashboard/AdminDashboardPage.jsx'));
 import AdminPostEditorPage from '../features/admin/AdminPostEditorPage.jsx';
 import InfoPage from '../features/info/InfoPage.jsx';
 import { INFO_PAGES } from '../features/info/pages.js';
@@ -44,7 +46,6 @@ import RequireAuth from './RequireAuth.jsx';
 import { ADMIN_LINKS, BUYER_LINKS, SELLER_LINKS } from './areas.js';
 
 // Shells inside an area sit in the area's own container.
-const AreaShell = (props) => <PageShell contained={false} {...props} />;
 
 export default function AppRoutes() {
   return (
@@ -97,7 +98,14 @@ export default function AppRoutes() {
         {/* Admin area */}
         <Route element={<RequireAuth roles={['admin']} />}>
           <Route path="admin" element={<AreaLayout title="Admin" links={ADMIN_LINKS} />}>
-            <Route index element={<AreaShell title="Admin dashboard" step={10} />} />
+            <Route
+              index
+              element={
+                <Suspense fallback={<p role="status">Loading the dashboard…</p>}>
+                  <AdminDashboardPage />
+                </Suspense>
+              }
+            />
             <Route path="shops" element={<AdminShopsPage />} />
             <Route path="shops/:id" element={<AdminShopDetailPage />} />
             <Route path="products" element={<AdminProductsPage />} />

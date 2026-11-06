@@ -38,4 +38,6 @@ const userSchema = new mongoose.Schema(
   }
 );
 
+userSchema.index({ createdAt: 1 }); // admin dashboard: new buyers
+
 export const User = mongoose.model('User', userSchema);

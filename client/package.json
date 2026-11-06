@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "node --test \"src/**/*.test.js\"",
+    "test": "node --test \"src/**/*.test.js\" && vitest run",
     "build": "vite build",
     "preview": "vite preview",
     "check:colors": "node scripts/check-colors.mjs",
@@ -13,12 +13,17 @@
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
+    "lucide-react": "^1.70.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-router": "^7.18.4"
   },
   "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.8",
     "@vitejs/plugin-react": "^6.1.2",
-    "vite": "^8.3.4"
+    "jsdom": "^29.1.1",
+    "vite": "^8.3.4",
+    "vitest": "^5.1.0"
   }
 }

@@ -209,5 +209,7 @@ orderSchema.index({ 'escrow.status': 1, 'escrow.autoReleaseAt': 1 }); // auto-re
 orderSchema.index({ 'reservation.status': 1, 'reservation.expiresAt': 1 }); // reservation expiry job
 orderSchema.index({ 'flags.type': 1, 'flags.resolvedAt': 1 });
 orderSchema.index({ shop: 1, 'escrow.status': 1, payout: 1 }); // payout runs
+orderSchema.index({ 'payment.paidAt': 1 }); // admin dashboard: sales by period
+orderSchema.index({ createdAt: 1 }); // admin dashboard: orders by status
 
 export const Order = mongoose.model('Order', orderSchema);

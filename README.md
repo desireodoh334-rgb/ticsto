@@ -169,6 +169,31 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 - **Refunds** are manual for now, in the Flutterwave dashboard.
 - **Trying it locally**: set the test keys, place an order, press **Pay now** and use a Flutterwave test card (listed in Flutterwave's docs under "Testing helpers"). The webhook can't reach `localhost`, so locally the return page does the verification; after a "still processing" answer, **Check again** asks Flutterwave once more.
 
+## Admin dashboard
+
+- **`/admin` is the admin dashboard** (admins only). It's computed live from orders, the ledger, payouts, shops, products, disputes, listing reports and users; nothing new is stored.
+- **`GET /api/admin/dashboard?range=today|7d|30d`** (default `7d`; `server/src/services/dashboard.js`). Ranges are whole days in Lagos time, up to now; the previous period is the same days shifted back, cut at the same time of day.
+  - **Money**, in kobo (NGN orders), each with the previous period and a % change (`null` = nothing to compare with):
+    - **sales:** paid orders in the range;
+    - **commission:** TICSTO's net commission from the ledger;
+    - **in escrow:** held right now, compared with the end of the previous period;
+    - **paid out:** confirmed payouts to sellers.
+  - **Orders by status:** orders placed in the range, as paid, shipped, delivered, completed, problem reported, or cancelled/refunded.
+  - **New buyers and new sellers:** shops approved in the range.
+  - **Sales over time:** one point per day, with zeros filled in.
+  - **Top 5 shops** by sales.
+  - **Needs you:** pending shops and products, open disputes and listing reports, payout accounts to review, and payout runs waiting for approval.
+  - Everything uses aggregation pipelines, with indexes on order paid/created dates, user and shop dates, and payout review status.
+- **Page** (`client/src/features/admin/dashboard/`, loaded only when an admin opens it):
+  - a greeting with a range switcher;
+  - 4 KPI cards with count-up and change badges (an arrow plus words, not colour alone);
+  - a sales area chart and an orders donut, **hand-built in SVG** (no chart library);
+  - top shops, "Needs you" cards linking to each admin page, and new-people chips;
+  - skeleton loading, friendly empty states, 4/2/1 columns, and it respects reduced motion.
+  - The chart can be read by mouse, by keyboard (arrow keys) and by screen reader (a hidden data table).
+  - Icons come from `lucide-react`.
+- **Client tests:** `npm test` runs the Node logic tests, then Vitest + Testing Library component tests (`*.spec.jsx`, jsdom).
+
 ## Blog, sitemap.xml and robots.txt
 
 - **Writing posts:** admins write posts in **Admin › Blog**, in Markdown, with a Preview tab. The rules are the site's safe subset: headings, paragraphs, lists, bold, links. A post is saved as a draft, then published. The byline is always "TICSTO", and there are no comments, tags, scheduling or RSS (decision B.1). A post's address (`/blog/<slug>`) is fixed once published. Drafts that were never published can be deleted; published posts can be unpublished.
@@ -356,4 +381,5 @@ Key decisions:
 - [x] Flutterwave payments (test mode): NGN at a rate locked at checkout, redirect flow, server-side verification, webhook
 - [x] Orders, escrow and ledger: seller ships, 14-day escrow from shipping, buyer confirms early (paid 48 hours later), disputes freeze escrow, double-entry ledger, admin order list
 - [x] Payouts (test mode): daily run, admin approval, Flutterwave transfers, status checks, retry rules, ledger, seller and admin pages
-- [ ] Disputes, reviews, listing reports
+- [x] Disputes, reviews, listing reports
+- [x] Admin dashboard (analytics)
