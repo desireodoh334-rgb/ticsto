@@ -12,6 +12,7 @@ import {
 import { getOrderForAdmin, listAllOrders } from '../controllers/order.controller.js';
 import { ban, getUser, listActions, listUsers, reinstate, suspend, unban } from '../controllers/adminUser.controller.js';
 import { reasonSchema } from '../validators/admin.schemas.js';
+import { adminDashboard, RANGES } from '../services/dashboard.js';
 import { requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
 import { cancelReferralSchema, rejectSchema } from '../validators/shop.schemas.js';
@@ -37,6 +38,12 @@ router.post('/users/:id/ban', validateBody(reasonSchema), ban);
 router.post('/users/:id/unban', validateBody(reasonSchema), unban);
 
 router.get('/actions', listActions);
+
+// The dashboard (step 10): ?range=today|7d|30d, default 7d.
+router.get('/dashboard', async (req, res) => {
+  const range = Object.keys(RANGES).includes(req.query.range) ? req.query.range : '7d';
+  res.json(await adminDashboard(range));
+});
 
 router.get('/products', listProducts);
 router.get('/products/:id', getProductForReview);

@@ -72,4 +72,7 @@ const shopSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+shopSchema.index({ reviewedAt: 1 }); // admin dashboard: new sellers
+shopSchema.index({ 'payout.review.status': 1 }); // payout accounts to review
+
 export const Shop = mongoose.model('Shop', shopSchema);

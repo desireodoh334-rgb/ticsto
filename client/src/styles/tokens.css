@@ -95,6 +95,23 @@
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06), 0 1px 3px rgb(0 0 0 / 0.08);
   --shadow-md: 0 4px 12px rgb(0 0 0 / 0.06), 0 12px 32px rgb(0 0 0 / 0.08);
   --radius-xl: 24px;
+
+  /* Admin dashboard (step 10). Chart and accent colours are at least 3:1 on
+     white (WCAG 1.4.11); every one is also labelled in text. */
+  --color-page-muted: #f4f4f6;     /* soft page background behind white cards */
+  --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 6px 20px rgb(16 24 40 / 0.06);
+  --shadow-card-hover: 0 2px 4px rgb(16 24 40 / 0.05), 0 14px 32px rgb(16 24 40 / 0.1);
+  --color-accent-violet: #6741d9;  /* 6.3:1 */
+  --color-accent-violet-bg: #f1edfd;
+  --color-accent-blue: #3b5bdb;    /* 5.4:1 */
+  --color-accent-blue-bg: #edf1fd;
+  --color-accent-teal: #0b7285;    /* 5.6:1 */
+  --color-accent-teal-bg: #e8f6f8;
+  --color-accent-amber: #b45309;   /* 4.9:1 */
+  --color-accent-amber-bg: #fdf3e7;
+  --color-accent-grey: #6b7280;    /* 4.8:1 */
+  --color-accent-grey-bg: #f1f2f4;
+  --color-chart-grid: #ececef;     /* chart gridlines (decorative) */
   --space-20: 5rem;
   --space-24: 6rem;
 
