@@ -176,7 +176,9 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
   - **Money**, in kobo (NGN orders), each with the previous period and a % change (`null` = nothing to compare with):
     - **sales:** paid orders in the range;
     - **commission:** TICSTO's net commission from the ledger;
-    - **in escrow:** held right now, compared with the end of the previous period;
+    - **in escrow:** counted from the orders whose escrow is held right now, or frozen for an open dispute. Released and refunded orders don't count. It's compared with what was held at the end of the previous period, by the same rule.
+
+      The ledger's escrow balance is returned as `checks` and should be equal. If it isn't, the escrow card shows a warning, and `npm run check:escrow` (in `server/`) lists the orders whose ledger entries don't match their status. `npm run check:escrow -- --fix` writes a missing payment or release entry.
     - **paid out:** confirmed payouts to sellers.
   - **Orders by status:** orders placed in the range, as paid, shipped, delivered, completed, problem reported, or cancelled/refunded.
   - **New buyers and new sellers:** shops approved in the range.
@@ -187,7 +189,7 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
 - **Page** (`client/src/features/admin/dashboard/`, loaded only when an admin opens it):
   - a greeting with a range switcher;
   - 4 KPI cards with count-up and change badges (an arrow plus words, not colour alone);
-  - a sales area chart and an orders donut, **hand-built in SVG** (no chart library);
+  - a sales area chart and an orders donut, **hand-built in SVG** (no chart library). The line uses monotone interpolation: it never overshoots the busiest day or dips below zero;
   - top shops, "Needs you" cards linking to each admin page, and new-people chips;
   - skeleton loading, friendly empty states, 4/2/1 columns, and it respects reduced motion.
   - The chart can be read by mouse, by keyboard (arrow keys) and by screen reader (a hidden data table).

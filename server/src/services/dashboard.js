@@ -63,7 +63,8 @@ async function salesFigures(w) {
 }
 
 // Ledger: commission earned and money paid to sellers (credits − debits in
-// each period), and what's held in escrow now and at the end of the previous period.
+// each period). Its escrow balance is only used to check the order-based
+// figure below (they should be equal).
 async function ledgerFigures(w) {
   const net = { $cond: [{ $eq: ['$direction', 'credit'] }, '$amountMinor', { $multiply: ['$amountMinor', -1] }] };
   const sumNet = (account, cond) => ({ $sum: { $cond: [{ $and: [{ $eq: ['$account', account] }, cond] }, net, 0] } });
@@ -76,12 +77,56 @@ async function ledgerFigures(w) {
         commissionPrev: sumNet('platform_revenue', inWindow('$createdAt', w.prevStart, w.prevEnd)),
         paidOut: sumNet('seller_paid', inWindow('$createdAt', w.start, w.end)),
         paidOutPrev: sumNet('seller_paid', inWindow('$createdAt', w.prevStart, w.prevEnd)),
-        escrow: sumNet('escrow', true),
-        escrowPrev: sumNet('escrow', { $lt: ['$createdAt', w.prevEnd] }),
+        escrowLedger: sumNet('escrow', true),
       },
     },
   ]);
-  return r ?? { commission: 0, commissionPrev: 0, paidOut: 0, paidOutPrev: 0, escrow: 0, escrowPrev: 0 };
+  return r ?? { commission: 0, commissionPrev: 0, paidOut: 0, paidOutPrev: 0, escrowLedger: 0 };
+}
+
+// Escrow held = orders whose payment is in escrow: held (paid, not yet
+// released) or frozen (on hold for an open dispute). Released and refunded
+// orders don't count. At an earlier moment: orders whose escrow was held by
+// then and hadn't left it yet (released, or refunded).
+export const HELD_ESCROW = ['held', 'frozen'];
+async function escrowFigures(w) {
+  const refundedAt = {
+    $first: {
+      $map: {
+        input: { $filter: { input: { $ifNull: ['$statusHistory', []] }, cond: { $in: ['$$this.status', ['refunded', 'partially_refunded']] } } },
+        in: '$$this.at',
+      },
+    },
+  };
+  const [r] = await Order.aggregate([
+    { $match: { 'charge.currency': CURRENCY, 'escrow.heldAt': { $exists: true } } },
+    {
+      $group: {
+        _id: null,
+        now: { $sum: { $cond: [{ $in: ['$escrow.status', HELD_ESCROW] }, '$charge.totalMinor', 0] } },
+        previous: {
+          $sum: {
+            $let: {
+              vars: { leftAt: { $ifNull: ['$escrow.releasedAt', refundedAt] } },
+              in: {
+                $cond: [
+                  {
+                    $and: [
+                      { $lt: ['$escrow.heldAt', w.prevEnd] },
+                      { $or: [{ $in: ['$escrow.status', HELD_ESCROW] }, { $gte: [{ $ifNull: ['$$leftAt', w.prevEnd] }, w.prevEnd] }] },
+                    ],
+                  },
+                  '$charge.totalMinor',
+                  0,
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
+  ]);
+  return r ?? { now: 0, previous: 0 };
 }
 
 const STATUS_GROUPS = {
@@ -122,9 +167,10 @@ const figure = (valueMinor, previousMinor) => ({ valueMinor, previousMinor, chan
 
 export async function adminDashboard(range, now = new Date()) {
   const w = rangeWindow(range, now);
-  const [sales, ledger, byStatus, newBuyers, newSellers, todo] = await Promise.all([
+  const [sales, ledger, escrow, byStatus, newBuyers, newSellers, todo] = await Promise.all([
     salesFigures(w),
     ledgerFigures(w),
+    escrowFigures(w),
     ordersByStatus(w),
     User.countDocuments({ createdAt: { $gte: w.start, $lt: w.end }, role: { $ne: 'admin' } }),
     Shop.countDocuments({ reviewedAt: { $gte: w.start, $lt: w.end }, status: { $in: ['approved', 'suspended'] } }),
@@ -146,7 +192,7 @@ export async function adminDashboard(range, now = new Date()) {
     money: {
       sales: figure(sales.totals.current, sales.totals.previous),
       commission: figure(ledger.commission, ledger.commissionPrev),
-      escrow: figure(ledger.escrow, ledger.escrowPrev),
+      escrow: figure(escrow.now, escrow.previous),
       paidOut: figure(ledger.paidOut, ledger.paidOutPrev),
     },
     orders: { byStatus, total: Object.values(byStatus).reduce((n, c) => n + c, 0) },
@@ -154,5 +200,9 @@ export async function adminDashboard(range, now = new Date()) {
     salesByDay,
     topShops: sales.topShops.map((s) => ({ id: String(s._id), name: s.shop?.name ?? 'Unknown shop', slug: s.shop?.slug, totalMinor: s.totalMinor, orders: s.orders })),
     needsYou: todo,
+    // The ledger's escrow balance should equal the order-based figure. A
+    // difference means an escrow movement is missing from the ledger: run
+    // `npm run check:escrow` in server/ to see which orders.
+    checks: { escrowLedgerMinor: ledger.escrowLedger, escrowDifferenceMinor: ledger.escrowLedger - escrow.now },
   };
 }

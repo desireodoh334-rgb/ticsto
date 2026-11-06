@@ -92,14 +92,57 @@ describe('figures', () => {
     assert.deepEqual(d.money.paidOut, { valueMinor: 70_000, previousMinor: 0, changePct: null });
   });
 
-  test('escrow is what’s held right now (credits − debits), compared with the end of the previous period', async () => {
+  test('escrow counts only orders still held, now and at the end of the previous period; the ledger is checked against it', async () => {
+    const s = await shop('Ada');
+    const held = order(s, 4_200_000, '2026-11-05T09:00:00Z', { status: 'paid' }); // ₦42,000, like TIC-261105-Y43NTA
+    held.orderNumber = 'TIC-261105-Y43NTA';
+    held.escrow = { status: 'held', heldAt: new Date('2026-11-05T09:00:00Z') };
+    const released = order(s, 2_325_000, '2026-10-28T09:00:00Z', { status: 'completed' }); // ₦23,250, like TIC-261103-NGEX6H
+    released.orderNumber = 'TIC-261103-NGEX6H';
+    released.escrow = { status: 'released', heldAt: new Date('2026-10-28T09:00:00Z'), releasedAt: new Date('2026-11-03T09:00:00Z') };
+    const refunded = order(s, 1_000_000, '2026-10-20T09:00:00Z', { status: 'refunded' });
+    refunded.escrow = { status: 'refunded', heldAt: new Date('2026-10-20T09:00:00Z') };
+    refunded.statusHistory = [{ status: 'refunded', at: new Date('2026-10-22T09:00:00Z') }];
+    const frozen = order(s, 500_000, '2026-11-01T09:00:00Z', { status: 'disputed' });
+    frozen.escrow = { status: 'frozen', heldAt: new Date('2026-11-01T09:00:00Z') };
+    const { insertedIds } = await Order.collection.insertMany([held, released, refunded, frozen]);
+
+    // The ledger as it was found: both payments went in, but the released
+    // order's release entry is missing.
     await LedgerEntry.collection.insertMany([
-      entry('escrow', 'credit', 500_000, '2026-10-01T10:00:00Z'),
-      entry('escrow', 'debit', 500_000, '2026-11-02T10:00:00Z'), // released
-      entry('escrow', 'credit', 300_000, '2026-11-05T10:00:00Z'),
+      { ...entry('escrow', 'credit', 4_200_000, '2026-11-05T09:00:00Z'), order: insertedIds[0] },
+      { ...entry('escrow', 'credit', 2_325_000, '2026-10-28T09:00:00Z'), order: insertedIds[1] },
+      { ...entry('escrow', 'credit', 500_000, '2026-11-01T09:00:00Z'), order: insertedIds[3] },
     ]);
+
     const d = await adminDashboard('7d', NOW);
-    assert.deepEqual(d.money.escrow, { valueMinor: 300_000, previousMinor: 500_000, changePct: -40 });
+    // Now: the held order + the frozen one (on hold for a dispute). Released and refunded don't count.
+    assert.equal(d.money.escrow.valueMinor, 4_200_000 + 500_000);
+    // End of the previous period (6 Nov − 7 days, 10:00 UTC = 30 Oct): only the
+    // released order was held then (paid 28 Oct, released 3 Nov); the refund had left on 22 Oct.
+    assert.equal(d.money.escrow.previousMinor, 2_325_000);
+    assert.equal(d.money.escrow.changePct, 102.2);
+    assert.deepEqual(d.checks, { escrowLedgerMinor: 7_025_000, escrowDifferenceMinor: 2_325_000 });
+
+    // The reconciliation names the released order and repairs its missing release entry.
+    const { escrowMismatches, fixEscrowMismatches } = await import('../src/services/escrowCheck.js');
+    const found = await escrowMismatches();
+    assert.deepEqual(found.map((m) => [m.orderNumber, m.issue, m.expectedMinor, m.ledgerMinor]), [['TIC-261103-NGEX6H', 'missing_release', 0, 2_325_000]]);
+    assert.equal(await fixEscrowMismatches(found), 1);
+    assert.deepEqual(await escrowMismatches(), []);
+    assert.equal((await adminDashboard('7d', NOW)).checks.escrowDifferenceMinor, 0);
+  });
+
+  test('one held and one released order: only the held one is in escrow', async () => {
+    const s = await shop('Ada');
+    const held = order(s, 4_200_000, '2026-11-05T09:00:00Z');
+    held.escrow = { status: 'held', heldAt: new Date('2026-11-05T09:00:00Z') };
+    const released = order(s, 2_325_000, '2026-11-03T09:00:00Z', { status: 'completed' });
+    released.escrow = { status: 'released', heldAt: new Date('2026-11-03T09:00:00Z'), releasedAt: new Date('2026-11-04T09:00:00Z') };
+    await Order.collection.insertMany([held, released]);
+    const d = await adminDashboard('7d', NOW);
+    assert.equal(d.money.escrow.valueMinor, 4_200_000);
+    assert.equal(d.money.escrow.previousMinor, 0);
   });
 
   test('orders by status, new buyers and sellers, top shops', async () => {
@@ -157,6 +200,7 @@ describe('the endpoint', () => {
       assert.equal(res.body.range, range === 'bogus' ? '7d' : range);
       assert.equal(res.body.salesByDay.length, { today: 1, '7d': 7, '30d': 30, bogus: 7 }[range]);
       for (const k of ['sales', 'commission', 'escrow', 'paidOut']) assert.deepEqual(res.body.money[k], { valueMinor: 0, previousMinor: 0, changePct: 0 });
+      assert.deepEqual(res.body.checks, { escrowLedgerMinor: 0, escrowDifferenceMinor: 0 });
       assert.equal(res.body.orders.total, 0);
       assert.deepEqual(res.body.topShops, []);
       assert.deepEqual(res.body.needsYou, { shops: 0, products: 0, disputes: 0, reports: 0, payoutAccounts: 0, payoutRuns: 0 });

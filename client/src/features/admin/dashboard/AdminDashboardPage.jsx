@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import {
+  AlertTriangle,
   ArrowRight,
   Banknote,
   CalendarClock,
@@ -68,7 +69,7 @@ function ChangeBadge({ pct, period }) {
   );
 }
 
-function KpiCard({ kpi, figure, period }) {
+function KpiCard({ kpi, figure, period, note }) {
   const value = useCountUp(figure.valueMinor);
   const Icon = kpi.icon;
   return (
@@ -89,6 +90,12 @@ function KpiCard({ kpi, figure, period }) {
         <span className="visually-hidden">{naira(figure.valueMinor)}</span>
       </p>
       <ChangeBadge pct={figure.changePct} period={period} />
+      {note && (
+        <p className={styles.kpiNote}>
+          <AlertTriangle aria-hidden="true" size={14} />
+          <span>{note}</span>
+        </p>
+      )}
     </article>
   );
 }
@@ -193,6 +200,14 @@ function Skeleton() {
   );
 }
 
+// The escrow figure is counted from orders; the ledger's escrow balance
+// should match it. If not, a ledger entry is missing somewhere.
+function escrowNote(checks) {
+  const diff = checks?.escrowDifferenceMinor ?? 0;
+  if (!diff) return null;
+  return `The ledger’s escrow balance is ${naira(Math.abs(diff))} ${diff > 0 ? 'higher' : 'lower'}. Run npm run check:escrow in server/ to see which orders.`;
+}
+
 // Admin dashboard (step 10): /admin.
 export default function AdminDashboardPage() {
   const { user } = useAuth();
@@ -249,7 +264,7 @@ export default function AdminDashboardPage() {
             </h2>
             <div className={styles.kpis}>
               {KPIS.map((k) => (
-                <KpiCard key={k.key} kpi={k} figure={d.money[k.key]} period={period} />
+                <KpiCard key={k.key} kpi={k} figure={d.money[k.key]} period={period} note={k.key === 'escrow' ? escrowNote(d.checks) : null} />
               ))}
             </div>
           </section>
