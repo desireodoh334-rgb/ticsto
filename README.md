@@ -36,6 +36,10 @@ npm test
 
 If MongoDB's download site is blocked, point `MONGOMS_SYSTEM_BINARY` at a local `mongod` binary.
 
+The tests run MongoDB as a one-node replica set, so database transactions work as they do on Atlas.
+
+**Database transactions.** Every money movement is saved in a MongoDB transaction (see "Money movements are all-or-nothing" below). Transactions need a replica set: every MongoDB Atlas cluster is one, the free tier included. A plain local `mongod` isn't: in development the server then warns and runs without transactions; in production it refuses to start. To get transactions locally, start `mongod --replSet rs0`, run `rs.initiate()` once in `mongosh`, and add `?replicaSet=rs0` to `MONGO_URI`.
+
 Check it at http://localhost:5000/api/health:
 
 - With MongoDB connected: HTTP 200, `{"status":"ok","service":"TICSTO API","database":"connected",...}`
@@ -146,7 +150,7 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
   - if the reservation had expired, it tries to take the stock again;
   - if the stock has sold out meanwhile, the order is **flagged `refund_needed`**. It's listed at `/admin/orders` and logged as `REFUND NEEDED`.
 - **Limits**: one active checkout per buyer, and checkouts are rate-limited (20 per 15 minutes), so nobody can hold all the stock.
-- **Known limit**: without database transactions, a server crash in the moment between cancelling an order and returning its stock would lose that stock (never double it). Step 11 can add transactions on a MongoDB replica set or Atlas.
+- **Cancelling and returning the stock** are saved in one database transaction, so a crash can't lose stock in between.
 
 ## Payments (Flutterwave, test mode only)
 
@@ -178,7 +182,9 @@ Run `npm run check:colors` in `client/` to catch hard-coded colors outside `toke
     - **commission:** TICSTO's net commission from the ledger;
     - **in escrow:** counted from the orders whose escrow is held right now, or frozen for an open dispute. Released and refunded orders don't count. It's compared with what was held at the end of the previous period, by the same rule.
 
-      The ledger's escrow balance is returned as `checks` and should be equal. If it isn't, the escrow card shows a warning, and `npm run check:escrow` (in `server/`) lists the orders whose ledger entries don't match their status. `npm run check:escrow -- --fix` writes a missing payment or release entry.
+      The ledger's escrow balance is returned as `checks` and should be equal. If it isn't, the escrow card shows a warning, and `npm run check:escrow` (in `server/`) lists the orders whose ledger entries don't match their status. It only reads; `npm run check:escrow -- --fix` writes a missing payment or release entry.
+
+      The same check runs on its own when the server starts and once a day. A mismatch is logged as `ESCROW MISMATCH` with the order numbers, counted in `checks.escrowMismatchedOrders`, and shown as the same warning on the escrow card. It is never fixed automatically.
     - **paid out:** confirmed payouts to sellers.
   - **Orders by status:** orders placed in the range, as paid, shipped, delivered, completed, problem reported, or cancelled/refunded.
   - **New buyers and new sellers:** shops approved in the range.
@@ -339,7 +345,14 @@ Backend: `server/src/services/payouts.js`. Pages: **Seller › Payouts** (owed /
 - **Admin** (`/admin/orders`): "Needs attention" list, then every order with filters (status, escrow, order number / buyer email / shop, date range, needs attention only), 50 per page. **Details** shows the amounts, history and the order's ledger entries.
 - **Known limit**: without database transactions, a crash right after an escrow release and before its ledger entry is written would leave that entry missing (step 11 can add transactions; payment entries are re-written on every verification, so those heal).
 
-## Client pages
+## Money movements are all-or-nothing
+
+Wherever an order, refund or payout changes state and the ledger is written, both are saved in one MongoDB transaction (`server/src/config/transactions.js`): if anything fails part-way, nothing is saved. Covered: payment confirmed (redirect and webhook), escrow released (job, after the buyer confirms, after a dispute), dispute decisions, refunds recorded and marked sent, payout runs (create, reject, cancel), payout sent / paid / failed / settled by an admin, referral credits (created, reduced, reversed, released from a cancelled payout), and cancelling an unpaid order with its stock.
+
+**Repeats are no-ops.** Each change is guarded by its current state (e.g. "only if the escrow is still held"), and each ledger movement has a fixed id (`payment:<order>`, `release:<order>`, `refund:<refund>`, …) with a unique index. A repeated webhook, a job run twice, or two requests at once: the second finds the state already changed (or conflicts and is retried by MongoDB, then finds it) and books nothing. Refunds also have one-per-dispute and one-per-flag unique indexes. The admin pages send a `requestId` with a refund, a dispute decision and "refund sent": a repeat of the same request (a double-click, a retried request) returns the first result instead of an error.
+
+**Flutterwave is never called inside a transaction.** Sending a payout is three steps: (1) save the attempt as `sending`, with its fixed reference, and move the money to "in transit" in the ledger; (2) create the transfer at Flutterwave with that reference; (3) save the result in a transaction. If the server stops between (2) and (3), the attempt is left `sending` without a transfer id. The payouts job (every 5 minutes) then looks the reference up at Flutterwave: found, it saves the transfer and settles it (paid, or failed and back to owed) exactly once; not found after 10 minutes, the payout becomes `unknown` and an admin checks the Flutterwave dashboard (never re-sent automatically). The transfer webhook also matches by reference.
+
 
 Routes are in `client/src/routes/AppRoutes.jsx` (React Router). Areas and their side-nav links are in `client/src/routes/areas.js`:
 

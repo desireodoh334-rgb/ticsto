@@ -1,4 +1,5 @@
 import { business } from '../config/business.js';
+import { inTransaction } from '../config/transactions.js';
 import { Order, Product } from '../models/index.js';
 import { plural } from '../utils/plural.js';
 
@@ -24,8 +25,10 @@ export async function takeStock(lines) {
   }
 }
 
+// One at a time: this can run inside a transaction (a late payment), where
+// operations must not run in parallel.
 export async function returnStock(lines) {
-  await Promise.all(lines.map(({ productId, qty }) => Product.updateOne({ _id: productId }, { $inc: { stock: qty } })));
+  for (const { productId, qty } of lines) await Product.updateOne({ _id: productId }, { $inc: { stock: qty } });
 }
 
 export const reservationExpiry = (from = new Date()) => new Date(from.getTime() + business.stockReservationMinutes * 60_000);
@@ -33,7 +36,12 @@ export const reservationExpiry = (from = new Date()) => new Date(from.getTime() 
 // Gives an unpaid order's reserved stock back and cancels the order.
 // The reservation is flipped first, atomically, so stock is returned at most
 // once even if the expiry job, a cancel and a payment race each other.
-export async function releaseReservation(orderId, note) {
+// The cancellation and the stock returned are saved in one transaction.
+export function releaseReservation(orderId, note) {
+  return inTransaction(() => cancelAndReturnStock(orderId, note));
+}
+
+async function cancelAndReturnStock(orderId, note) {
   const now = new Date();
   const order = await Order.findOneAndUpdate(
     { _id: orderId, status: 'pending_payment', 'reservation.status': 'held' },

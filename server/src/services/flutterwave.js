@@ -6,7 +6,7 @@ import { HttpError } from '../utils/HttpError.js';
 //   getRate(from, to)          -> how many `from` units buy one `to` unit
 //   createPayment(payload)     -> hosted checkout link (redirect flow)
 //   verifyTransaction(id)      -> the transaction as Flutterwave records it
-//   getBanks / resolveAccount / createTransfer / getTransfer -> seller payouts
+//   getBanks / resolveAccount / createTransfer / getTransfer / findTransferByReference -> seller payouts
 // Tests pass their own client to createApp({ flutterwave }).
 
 const API = 'https://api.flutterwave.com/v3';
@@ -53,6 +53,8 @@ async function call(path, { method = 'GET', body } = {}) {
   return data.data;
 }
 
+const transferView = (d) => ({ id: String(d.id), status: d.status, fee: d.fee, reference: d.reference, amount: d.amount, currency: d.currency, message: d.complete_message });
+
 export const flutterwaveClient = {
   async getRate(from, to) {
     // "How much `from` is needed to send `amount` of `to`", e.g. NGN for US$100.
@@ -92,7 +94,19 @@ export const flutterwaveClient = {
 
   // A transfer as Flutterwave has it: { id, status, fee, reference, amount, currency, message }
   async getTransfer(id) {
-    const d = await call(`/transfers/${encodeURIComponent(id)}`);
-    return { id: String(d.id), status: d.status, fee: d.fee, reference: d.reference, amount: d.amount, currency: d.currency, message: d.complete_message };
+    return transferView(await call(`/transfers/${encodeURIComponent(id)}`));
+  },
+
+  // The transfer made with our reference, or null. Used when sending was
+  // interrupted before TICSTO saved Flutterwave's answer. Looks through the
+  // most recent transfers (newest first), which is where an interrupted one is.
+  async findTransferByReference(reference) {
+    for (let page = 1; page <= 5; page++) {
+      const list = await call(`/transfers?page=${page}`);
+      if (!Array.isArray(list) || !list.length) return null;
+      const found = list.find((t) => t.reference === reference);
+      if (found) return transferView(found);
+    }
+    return null;
   },
 };

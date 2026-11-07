@@ -13,8 +13,11 @@ const ISSUES = {
   other: 'doesn’t match; check this order by hand',
 };
 
+const fix = process.argv.includes('--fix');
+
 async function main() {
-  await mongoose.connect(env.mongoUri, { serverSelectionTimeoutMS: 5000 });
+  // Read-only unless --fix: not even collections or indexes are created.
+  await mongoose.connect(env.mongoUri, { serverSelectionTimeoutMS: 5000, autoIndex: fix, autoCreate: fix });
   const mismatches = await escrowMismatches();
   if (!mismatches.length) {
     console.log('Escrow matches the ledger for every order.');
@@ -23,7 +26,7 @@ async function main() {
   for (const m of mismatches) {
     console.log(`${m.orderNumber}  escrow ${m.escrowStatus}  expected ${money(m.expectedMinor, m.currency)}  ledger ${money(m.ledgerMinor, m.currency)}  → ${ISSUES[m.issue]}`);
   }
-  if (process.argv.includes('--fix')) {
+  if (fix) {
     const fixed = await fixEscrowMismatches(mismatches);
     console.log(`\nWrote the missing ledger entries for ${fixed} order(s). Run again to confirm.`);
   } else {

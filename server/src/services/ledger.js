@@ -1,3 +1,4 @@
+import { currentSession } from '../config/transactions.js';
 import { LedgerEntry } from '../models/index.js';
 
 // Writes the double-entry ledger. Each money movement is one transaction: a set
@@ -20,19 +21,31 @@ import { LedgerEntry } from '../models/index.js';
 
 const isDuplicate = (err) => err?.code === 11000 || (err?.writeErrors?.length && err.writeErrors.every((e) => (e.code ?? e.err?.code) === 11000));
 
+// Records one ledger transaction, once. Callers run it inside inTransaction()
+// together with the order or payout change it belongs to. Inside a MongoDB
+// transaction a duplicate-key error would abort everything, so an id that is
+// already booked is skipped up front; the unique index still guarantees that
+// two attempts racing each other can't both book it (the loser's transaction
+// conflicts, is retried, and then finds it booked).
 export async function recordTransaction(transactionId, lines, common = {}) {
   const entries = lines.filter((l) => l.amountMinor > 0);
-  if (!entries.length) return;
+  if (!entries.length) return false;
   const sum = (dir) => entries.filter((l) => l.direction === dir).reduce((n, l) => n + l.amountMinor, 0);
   if (sum('debit') !== sum('credit')) throw new Error(`Ledger transaction ${transactionId} doesn't balance`);
+  // Without a transaction (a local standalone mongod in development), the
+  // lines go in one by one and a repeat fills in any missing.
+  const inTx = Boolean(currentSession());
+  if (inTx && (await LedgerEntry.exists({ transactionId }))) return false;
   try {
     await LedgerEntry.insertMany(
       entries.map((l) => ({ ...common, ...l, transactionId })),
-      { ordered: false }
+      { ordered: inTx }
     );
   } catch (err) {
     if (!isDuplicate(err)) throw err;
+    return false;
   }
+  return true;
 }
 
 const orderRefs = (order, extra = {}) => ({ order: order._id, shop: order.shop?._id ?? order.shop, currency: order.charge.currency, ...extra });

@@ -7,6 +7,7 @@ import { api, apiBlob, errorText } from '../../api/client.js';
 import { formatDate, formatDateTime, formatMoney, majorToMinor } from '../../utils/money.js';
 import { plural } from '../../utils/plural.js';
 import styles from './Disputes.module.css';
+import { newRequestId } from '../../utils/requestId.js';
 
 const REASONS = { not_received: 'It hasn’t arrived', not_as_described: 'It isn’t what was described', damaged: 'It arrived damaged', other: 'Something else' };
 const WHO = { buyer: 'Buyer', seller: 'Seller', admin: 'TICSTO' };
@@ -132,6 +133,7 @@ function DecisionForm({ dispute, onDecided }) {
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
   const [state, setState] = useState({});
+  const [requestId] = useState(newRequestId);
   const c = dispute.order?.charge;
   async function submit(e) {
     e.preventDefault();
@@ -139,7 +141,7 @@ function DecisionForm({ dispute, onDecided }) {
     if (outcome === 'refund_partial' && refundMinor == null) return setState({ fields: { refundMinor: 'Enter an amount in naira, e.g. 5000 or 5,000.50.' } });
     setState({ busy: true });
     try {
-      const d = await api(`/admin/disputes/${dispute.id}/decide`, { method: 'POST', body: { outcome, reason, ...(refundMinor != null && { refundMinor }) } });
+      const d = await api(`/admin/disputes/${dispute.id}/decide`, { method: 'POST', body: { outcome, reason, requestId, ...(refundMinor != null && { refundMinor }) } });
       setState({});
       onDecided(d.dispute);
     } catch (err) {

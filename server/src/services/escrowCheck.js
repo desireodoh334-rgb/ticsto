@@ -1,3 +1,4 @@
+import { inTransaction } from '../config/transactions.js';
 import { LedgerEntry, Order } from '../models/index.js';
 import { recordPayment, recordRelease, recordSettlementRelease } from './ledger.js';
 
@@ -35,14 +36,17 @@ export async function escrowMismatches() {
   return out;
 }
 
-// Writes the missing entries for the issues that can be fixed safely.
+// Writes the missing entries for the issues that can be fixed safely. Only
+// ever run by hand (`npm run check:escrow -- --fix`), never automatically.
 export async function fixEscrowMismatches(mismatches) {
   let fixed = 0;
   for (const m of mismatches.filter((x) => x.issue !== 'other')) {
-    const order = await Order.findById(m.id);
-    if (m.issue === 'missing_payment') await recordPayment(order);
-    else if (order.settlement?.sellerNetMinor != null) await recordSettlementRelease(order, order.settlement, { reason: 'reconciliation' });
-    else await recordRelease(order, { reason: order.escrow.releaseReason ?? 'reconciliation' });
+    await inTransaction(async () => {
+      const order = await Order.findById(m.id);
+      if (m.issue === 'missing_payment') await recordPayment(order);
+      else if (order.settlement?.sellerNetMinor != null) await recordSettlementRelease(order, order.settlement, { reason: 'reconciliation' });
+      else await recordRelease(order, { reason: order.escrow.releaseReason ?? 'reconciliation' });
+    });
     fixed++;
   }
   return fixed;

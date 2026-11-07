@@ -1,4 +1,5 @@
 import { Order, Payout, Refund } from '../models/index.js';
+import { inTransaction } from '../config/transactions.js';
 import { HttpError } from '../utils/HttpError.js';
 import { logAdminAction } from './adminLog.js';
 import { accountBalances, recordRefundAfterCompletion, recordRefundFromEscrow, recordRefundSent, recordUnmatchedRefund } from './ledger.js';
@@ -32,7 +33,7 @@ function historyEntry(status, admin, note) {
 
 // Refunds a payment that isn't part of the order (flag payment_mismatch or
 // duplicate_payment): the money arrived, and goes straight back.
-async function refundUnmatched(order, flag, admin, { amountMinor, reason }) {
+async function refundUnmatched(order, flag, admin, { amountMinor, reason, requestId }) {
   const amount = amountMinor ?? flag.amountMinor;
   if (!Number.isInteger(amount) || amount < 1 || (flag.amountMinor && amount > flag.amountMinor)) throw amountError('Enter an amount up to what was paid.');
   if (!flag.currency) throw amountError('This flag has no recorded currency; refund it in the Flutterwave dashboard and resolve it there.');
@@ -42,14 +43,14 @@ async function refundUnmatched(order, flag, admin, { amountMinor, reason }) {
     { $set: { 'flags.$.resolvedAt': now, 'flags.$.resolvedBy': admin._id ?? admin } }
   );
   if (!claimed.modifiedCount) throw new HttpError(409, 'This flag is already resolved.');
-  const refund = await Refund.create({ order: order._id, shop: order.shop, buyer: order.buyer, flag: flag._id, kind: 'unmatched', currency: flag.currency, amountMinor: amount, reason, decidedBy: admin._id ?? admin });
+  const [refund] = await Refund.create([{ order: order._id, shop: order.shop, buyer: order.buyer, flag: flag._id, kind: 'unmatched', currency: flag.currency, amountMinor: amount, reason, decidedBy: admin._id ?? admin, requestId }]);
   await recordUnmatchedRefund(refund, order.orderNumber);
   return refund;
 }
 
 // Paid after the stock sold out (flag refund_needed): the whole order is
 // refunded from escrow before it ships.
-async function refundSoldOut(order, flag, admin, { reason }) {
+async function refundSoldOut(order, flag, admin, { reason, requestId }) {
   const total = order.charge.totalMinor;
   const updated = await Order.findOneAndUpdate(
     { _id: order._id, status: 'paid', 'escrow.status': 'held', flags: { $elemMatch: { _id: flag._id, resolvedAt: null } } },
@@ -60,13 +61,13 @@ async function refundSoldOut(order, flag, admin, { reason }) {
     { returnDocument: 'after' }
   );
   if (!updated) throw new HttpError(409, 'Only a paid order that hasn’t shipped can be refunded this way.');
-  const refund = await Refund.create({ order: order._id, shop: order.shop, buyer: order.buyer, flag: flag._id, kind: 'sold_out', currency: order.charge.currency, amountMinor: total, reason, decidedBy: admin._id ?? admin });
+  const [refund] = await Refund.create([{ order: order._id, shop: order.shop, buyer: order.buyer, flag: flag._id, kind: 'sold_out', currency: order.charge.currency, amountMinor: total, reason, decidedBy: admin._id ?? admin, requestId }]);
   await recordRefundFromEscrow(refund, order.orderNumber);
   return refund;
 }
 
 // Refund on an order that already completed, e.g. a chargeback (9.4).
-async function refundAfterCompletion(order, admin, { amountMinor, reason, confirmNegative }) {
+async function refundAfterCompletion(order, admin, { amountMinor, reason, confirmNegative, requestId }) {
   const { currency, totalMinor } = order.charge;
   const current = currentSettlement(order);
   const remaining = totalMinor - current.refundMinor;
@@ -94,7 +95,7 @@ async function refundAfterCompletion(order, admin, { amountMinor, reason, confir
     { returnDocument: 'after' }
   );
   if (!updated) throw new HttpError(409, 'The order changed meanwhile. Please reload and try again.');
-  const refund = await Refund.create({ order: order._id, shop: order.shop, buyer: order.buyer, kind: 'after_completion', currency, amountMinor, reason, decidedBy: admin._id ?? admin });
+  const [refund] = await Refund.create([{ order: order._id, shop: order.shop, buyer: order.buyer, kind: 'after_completion', currency, amountMinor, reason, decidedBy: admin._id ?? admin, requestId }]);
   await recordRefundAfterCompletion(refund, order.orderNumber, { sellerMinor, commissionMinor });
   await adjustReferralCredit(updated, refund._id); // the 2% follows the items kept
   return refund;
@@ -102,7 +103,21 @@ async function refundAfterCompletion(order, admin, { amountMinor, reason, confir
 
 // An admin records a refund on an order: for a flag (pass flagId), or on a
 // completed order. Disputes are refunded through their decision instead.
-export async function recordOrderRefund(orderId, admin, { flagId, amountMinor, reason, confirmNegative = false }) {
+// requestId (optional, one per submit in the admin page) makes a repeat of
+// the same request, e.g. a double-click, return the refund already recorded.
+// The order, the refund, the ledger entries, the referral credit and the
+// admin log are saved in one transaction.
+export async function recordOrderRefund(orderId, admin, { flagId, amountMinor, reason, confirmNegative = false, requestId }) {
+  return inTransaction(async () => {
+    if (requestId) {
+      const repeat = await Refund.findOne({ order: orderId, requestId });
+      if (repeat) return repeat;
+    }
+    return refundOrder(orderId, admin, { flagId, amountMinor, reason, confirmNegative, requestId });
+  });
+}
+
+async function refundOrder(orderId, admin, { flagId, amountMinor, reason, confirmNegative, requestId }) {
   const order = await Order.findById(orderId);
   if (!order) throw new HttpError(404, 'Order not found.');
   if (!order.charge?.currency) throw new HttpError(409, 'This order has no payment recorded.');
@@ -111,13 +126,13 @@ export async function recordOrderRefund(orderId, admin, { flagId, amountMinor, r
   if (flagId) {
     const flag = order.flags.id(flagId);
     if (!flag || flag.resolvedAt) throw new HttpError(409, 'This flag is already resolved.');
-    if (flag.type === 'refund_needed') refund = await refundSoldOut(order, flag, admin, { reason });
-    else refund = await refundUnmatched(order, flag, admin, { amountMinor, reason });
+    if (flag.type === 'refund_needed') refund = await refundSoldOut(order, flag, admin, { reason, requestId });
+    else refund = await refundUnmatched(order, flag, admin, { amountMinor, reason, requestId });
   } else {
     if (order.escrow?.status !== 'released') {
       throw new HttpError(409, order.status === 'disputed' ? 'This order has an open dispute: decide it on the dispute page.' : 'Only a completed order can be refunded here.');
     }
-    refund = await refundAfterCompletion(order, admin, { amountMinor, reason, confirmNegative });
+    refund = await refundAfterCompletion(order, admin, { amountMinor, reason, confirmNegative, requestId });
   }
   await logAdminAction(admin, 'refund_recorded', 'order', order._id, {
     reason,
@@ -127,14 +142,21 @@ export async function recordOrderRefund(orderId, admin, { flagId, amountMinor, r
 }
 
 // The admin refunded the buyer in the Flutterwave dashboard.
-export async function markRefundSent(refundId, admin, { flutterwaveRef, reason }) {
-  const refund = await Refund.findOneAndUpdate(
-    { _id: refundId, status: 'owed' },
-    { status: 'sent', sentBy: admin._id ?? admin, sentAt: new Date(), flutterwaveRef, sentNote: reason },
-    { returnDocument: 'after' }
-  );
-  if (!refund) throw new HttpError(409, 'Only a refund that is still owed can be marked as sent.');
-  await recordRefundSent(refund);
-  await logAdminAction(admin, 'refund_sent', 'order', refund.order, { reason, details: { refundId: refund._id, flutterwaveRef, amountMinor: refund.amountMinor, currency: refund.currency } });
-  return refund;
+// A repeat with the same requestId returns the refund as it is.
+export async function markRefundSent(refundId, admin, { flutterwaveRef, reason, requestId }) {
+  return inTransaction(async () => {
+    const refund = await Refund.findOneAndUpdate(
+      { _id: refundId, status: 'owed' },
+      { status: 'sent', sentBy: admin._id ?? admin, sentAt: new Date(), flutterwaveRef, sentNote: reason, ...(requestId && { sentRequestId: requestId }) },
+      { returnDocument: 'after' }
+    );
+    if (!refund) {
+      const repeat = requestId && (await Refund.findOne({ _id: refundId, sentRequestId: requestId }));
+      if (repeat) return repeat;
+      throw new HttpError(409, 'Only a refund that is still owed can be marked as sent.');
+    }
+    await recordRefundSent(refund);
+    await logAdminAction(admin, 'refund_sent', 'order', refund.order, { reason, details: { refundId: refund._id, flutterwaveRef, amountMinor: refund.amountMinor, currency: refund.currency } });
+    return refund;
+  });
 }

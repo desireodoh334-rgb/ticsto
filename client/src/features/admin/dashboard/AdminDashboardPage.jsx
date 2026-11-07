@@ -31,6 +31,7 @@ import SalesChart from './SalesChart.jsx';
 import StatusDonut from './StatusDonut.jsx';
 import { useCountUp } from './useCountUp.js';
 import styles from './Dashboard.module.css';
+import { plural } from '../../../utils/plural.js';
 
 export const RANGES = [
   { value: 'today', label: 'Today', period: 'yesterday' },
@@ -204,8 +205,10 @@ function Skeleton() {
 // should match it. If not, a ledger entry is missing somewhere.
 function escrowNote(checks) {
   const diff = checks?.escrowDifferenceMinor ?? 0;
-  if (!diff) return null;
-  return `The ledger’s escrow balance is ${naira(Math.abs(diff))} ${diff > 0 ? 'higher' : 'lower'}. Run npm run check:escrow in server/ to see which orders.`;
+  const orders = checks?.escrowMismatchedOrders ?? 0;
+  if (diff) return `The ledger’s escrow balance is ${naira(Math.abs(diff))} ${diff > 0 ? 'higher' : 'lower'}. Run npm run check:escrow in server/ to see which orders.`;
+  if (orders) return `The daily check found ${plural(orders, 'order')} whose escrow doesn’t match the ledger. Run npm run check:escrow in server/ to see which.`;
+  return null;
 }
 
 // Admin dashboard (step 10): /admin.

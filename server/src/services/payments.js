@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { env } from '../config/env.js';
+import { inTransaction } from '../config/transactions.js';
 import { Order } from '../models/index.js';
 import { HttpError } from '../utils/HttpError.js';
 import { recordPayment } from './ledger.js';
@@ -111,36 +112,39 @@ export async function confirmPayment(transactionId, flutterwave, { checkoutId: e
 
   const fees = splitFee(orders, toMinor(tx.app_fee ?? 0), totalMinor);
   const now = new Date();
-  let changed = 0;
-  for (const [i, order] of orders.entries()) {
-    // Only the first confirmation for this order does anything.
-    const updated = await Order.findOneAndUpdate(
-      { _id: order._id, 'payment.status': { $ne: 'successful' } },
-      {
-        $set: {
-          'payment.status': 'successful',
-          'payment.flwTransactionId': String(tx.id),
-          'payment.txRef': tx.tx_ref,
-          'payment.currency': tx.currency,
-          'payment.amountMinor': i === orders.length - 1 ? paidMinor - orders.slice(0, -1).reduce((n, o) => n + o.charge.totalMinor, 0) : order.charge.totalMinor,
-          'payment.paidAt': now,
-          'charge.processorFeeMinor': fees[i],
-          status: 'paid',
-          'escrow.status': 'held',
-          'escrow.heldAt': now,
+  // All orders of the checkout become paid, with their stock and ledger
+  // entries, in one transaction. Only the first confirmation changes anything:
+  // a repeat (the webhook and the redirect together, a retried webhook) finds
+  // the orders already paid and does nothing.
+  const changed = await inTransaction(async () => {
+    let n = 0;
+    for (const [i, order] of orders.entries()) {
+      const updated = await Order.findOneAndUpdate(
+        { _id: order._id, 'payment.status': { $ne: 'successful' } },
+        {
+          $set: {
+            'payment.status': 'successful',
+            'payment.flwTransactionId': String(tx.id),
+            'payment.txRef': tx.tx_ref,
+            'payment.currency': tx.currency,
+            'payment.amountMinor': i === orders.length - 1 ? paidMinor - orders.slice(0, -1).reduce((m, o) => m + o.charge.totalMinor, 0) : order.charge.totalMinor,
+            'payment.paidAt': now,
+            'charge.processorFeeMinor': fees[i],
+            status: 'paid',
+            'escrow.status': 'held',
+            'escrow.heldAt': now,
+          },
+          $push: { statusHistory: { status: 'paid', at: now, note: `Flutterwave transaction ${tx.id}` } },
         },
-        $push: { statusHistory: { status: 'paid', at: now, note: `Flutterwave transaction ${tx.id}` } },
-      },
-      { returnDocument: 'after' }
-    );
-    if (updated) {
-      changed++;
+        { returnDocument: 'after' }
+      );
+      if (!updated) continue;
+      n++;
       await claimStockForPaidOrder(updated._id);
+      await recordPayment(updated);
     }
-  }
-  // Ledger: recorded for every paid order of this checkout; a no-op if it
-  // already is, so a retry also fills in anything an interrupted call missed.
-  for (const paid of await Order.find({ checkoutId, 'payment.status': 'successful' })) await recordPayment(paid);
+    return n;
+  });
 
   // A second, different successful payment for an order that was already
   // paid (e.g. the buyer paid twice): the money must go back.

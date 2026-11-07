@@ -1,4 +1,5 @@
 import { business } from '../config/business.js';
+import { inTransaction } from '../config/transactions.js';
 import { Order, Payout, PayoutRun, ReferralCredit, Shop, ShopVerification } from '../models/index.js';
 import { decryptString } from '../utils/encryption.js';
 import { testTransferSuffix } from '../config/env.js';
@@ -111,60 +112,70 @@ export async function createPayoutRun({ flutterwave, by, now = new Date() } = {}
     const referralMinor = g.referralMinor - recoveredMinor;
     const payable = earningsMinor + referralMinor;
     if (payable <= 0) {
-      run.held.push({ shop: g.shopId, reason: 'refund_deduction', currency: g.currency, amountMinor: g.ordersMinor + g.referralMinor });
+      await PayoutRun.updateOne({ _id: run._id }, { $push: { held: { shop: g.shopId, reason: 'refund_deduction', currency: g.currency, amountMinor: g.ordersMinor + g.referralMinor } } });
       continue;
     }
+    // May ask Flutterwave for the account name: never inside a transaction.
     const reason = await holdReason(shop, payable, flutterwave);
     if (reason) {
-      run.held.push({ shop: g.shopId, reason, currency: g.currency, amountMinor: payable });
+      await PayoutRun.updateOne({ _id: run._id }, { $push: { held: { shop: g.shopId, reason, currency: g.currency, amountMinor: payable } } });
       continue;
     }
-    const payout = await Payout.create({
+    await inTransaction(() => createSellerPayout(run, shop, g, { earningsMinor, referralMinor, debtMinor }));
+  }
+  return PayoutRun.findById(run._id);
+}
+
+// One seller's payout: the payout, its claim on the orders and credits, the
+// run's totals and any referral recovery in the ledger, saved together.
+async function createSellerPayout(run, shop, g, { earningsMinor, referralMinor, debtMinor }) {
+  const [payout] = await Payout.create([
+    {
       run: run._id,
       shop: shop._id,
       currency: g.currency,
-      amountMinor: payable,
+      amountMinor: earningsMinor + referralMinor,
       earningsMinor,
       referralMinor,
       bankCode: shop.payout.bankCode,
       bankName: shop.payout.provider,
       accountName: shop.payout.accountName,
       accountLast4: shop.payout.accountLast4,
-    });
-    // Claim the orders and credits; any another run claimed meanwhile are left out.
-    if (earningsMinor > 0) await Order.updateMany({ _id: { $in: g.orderIds }, payout: null }, { payout: payout._id });
-    await ReferralCredit.updateMany({ _id: { $in: g.creditIds }, payout: null, status: 'held' }, { payout: payout._id });
-    const [claimedOrders, claimedCredits] = await Promise.all([
-      Order.find({ payout: payout._id }, { charge: 1, settlement: 1 }),
-      ReferralCredit.find({ payout: payout._id }, { amountMinor: 1 }),
-    ]);
-    const ordersClaimed = claimedOrders.reduce((n, o) => n + orderSellerNet(o), 0);
-    const earnings = earningsMinor > 0 ? ordersClaimed - (g.ordersMinor - earningsMinor) : 0;
-    const credits = claimedCredits.reduce((n, c) => n + c.amountMinor, 0);
-    const recovered = Math.min(debtMinor, credits);
-    const amountMinor = Math.max(0, earnings) + credits - recovered;
-    if (amountMinor <= 0) {
-      await Order.updateMany({ payout: payout._id }, { payout: null });
-      await ReferralCredit.updateMany({ payout: payout._id }, { payout: null });
-      await Payout.deleteOne({ _id: payout._id });
-      continue;
-    }
-    payout.orders = claimedOrders.map((o) => o._id);
-    payout.referralCredits = claimedCredits.map((c) => c._id);
-    payout.earningsMinor = Math.max(0, earnings);
-    payout.referralMinor = credits - recovered;
-    payout.amountMinor = amountMinor;
-    await payout.save();
-    if (recovered > 0) await recordReferralRecovery(payout, recovered);
-    run.payoutCount += 1;
-    run.totalMinor += amountMinor;
-    run.currency ??= g.currency;
+    },
+  ]);
+  // Claim the orders and credits; any another run claimed meanwhile are left out.
+  if (earningsMinor > 0) await Order.updateMany({ _id: { $in: g.orderIds }, payout: null }, { payout: payout._id });
+  await ReferralCredit.updateMany({ _id: { $in: g.creditIds }, payout: null, status: 'held' }, { payout: payout._id });
+  const claimedOrders = await Order.find({ payout: payout._id }, { charge: 1, settlement: 1 });
+  const claimedCredits = await ReferralCredit.find({ payout: payout._id }, { amountMinor: 1 });
+  const ordersClaimed = claimedOrders.reduce((n, o) => n + orderSellerNet(o), 0);
+  const earnings = earningsMinor > 0 ? ordersClaimed - (g.ordersMinor - earningsMinor) : 0;
+  const credits = claimedCredits.reduce((n, c) => n + c.amountMinor, 0);
+  const recovered = Math.min(debtMinor, credits);
+  const amountMinor = Math.max(0, earnings) + credits - recovered;
+  if (amountMinor <= 0) {
+    await Order.updateMany({ payout: payout._id }, { payout: null });
+    await ReferralCredit.updateMany({ payout: payout._id }, { payout: null });
+    await Payout.deleteOne({ _id: payout._id });
+    return null;
   }
-  await run.save();
-  return run;
+  payout.orders = claimedOrders.map((o) => o._id);
+  payout.referralCredits = claimedCredits.map((c) => c._id);
+  payout.earningsMinor = Math.max(0, earnings);
+  payout.referralMinor = credits - recovered;
+  payout.amountMinor = amountMinor;
+  await payout.save();
+  if (recovered > 0) await recordReferralRecovery(payout, recovered);
+  await PayoutRun.updateOne({ _id: run._id }, { $inc: { payoutCount: 1, totalMinor: amountMinor } });
+  await PayoutRun.updateOne({ _id: run._id, currency: null }, { $set: { currency: g.currency } });
+  return payout;
 }
 
-export async function rejectPayoutRun(runId, adminId, reason) {
+export function rejectPayoutRun(runId, adminId, reason) {
+  return inTransaction(() => rejectRun(runId, adminId, reason));
+}
+
+async function rejectRun(runId, adminId, reason) {
   const run = await PayoutRun.findOneAndUpdate(
     { _id: runId, status: 'awaiting_approval' },
     { status: 'rejected', active: false, decidedBy: adminId, decidedAt: new Date(), rejectReason: reason },
@@ -187,10 +198,12 @@ async function stillPayable(payout) {
   return null;
 }
 
-async function cancelPayout(payout, why) {
-  await Payout.updateOne({ _id: payout._id, status: 'awaiting_approval' }, { status: 'cancelled', failureReason: why });
-  await Order.updateMany({ payout: payout._id }, { payout: null });
-  await releaseCreditsFromPayouts([payout._id]);
+function cancelPayout(payout, why) {
+  return inTransaction(async () => {
+    await Payout.updateOne({ _id: payout._id, status: 'awaiting_approval' }, { status: 'cancelled', failureReason: why });
+    await Order.updateMany({ payout: payout._id }, { payout: null });
+    await releaseCreditsFromPayouts([payout._id]);
+  });
 }
 
 export async function approvePayoutRun(runId, adminId, { flutterwave, enabled }) {
@@ -214,18 +227,29 @@ export async function approvePayoutRun(runId, adminId, { flutterwave, enabled })
 const latest = (payout) => payout.attempts[payout.attempts.length - 1];
 
 // Sends one transfer attempt. `from` is the status it must currently have.
+// Three steps, and the call to Flutterwave is never inside a transaction:
+// 1. intent: the attempt (status "sending", with its fixed reference) and the
+//    ledger's owed -> in transit are saved together;
+// 2. the transfer is created at Flutterwave with that reference;
+// 3. the result is saved (and the ledger updated) in a transaction.
+// If the server stops between 2 and 3, the attempt stays "sending" with no
+// transfer id; checkProcessingPayouts then finds the transfer at Flutterwave
+// by its reference and settles it, once.
 async function sendPayout(payout, by, { flutterwave }) {
   const from = by === 'run' ? 'awaiting_approval' : 'failed';
   // In test mode, an optional suffix makes Flutterwave finish the transfer (FLW_TEST_TRANSFER_SUFFIX).
   const reference = `ticsto-po-${payout._id}-${payout.attempts.length + 1}${testTransferSuffix()}`;
-  const claimed = await Payout.findOneAndUpdate(
-    { _id: payout._id, status: from, 'attempts.reference': { $ne: reference } },
-    { $set: { status: 'processing', failureReason: null }, $push: { attempts: { reference, status: 'sending', by } } },
-    { returnDocument: 'after' }
-  );
+  const claimed = await inTransaction(async () => {
+    const c = await Payout.findOneAndUpdate(
+      { _id: payout._id, status: from, 'attempts.reference': { $ne: reference } },
+      { $set: { status: 'processing', failureReason: null }, $push: { attempts: { reference, status: 'sending', by } } },
+      { returnDocument: 'after' }
+    );
+    if (c) await recordPayoutSent(c, latest(c));
+    return c;
+  });
   if (!claimed) return null; // someone else is handling it
   const attempt = latest(claimed);
-  await recordPayoutSent(claimed, attempt);
 
   const verification = await ShopVerification.findOne({ shop: claimed.shop });
   let transfer;
@@ -243,22 +267,37 @@ async function sendPayout(payout, by, { flutterwave }) {
     if (err.refused) {
       // Flutterwave answered and refused: nothing was sent. Back to owed; an
       // admin decides (sending the same thing again would fail the same way).
-      await finishAttempt(claimed, reference, { attempt: 'refused', payout: 'failed', message: err.providerMessage ?? err.message });
-      await recordPayoutReturned(claimed, attempt, err.providerMessage ?? 'refused by Flutterwave');
+      const why = err.providerMessage ?? err.message;
+      await inTransaction(async () => {
+        const done = await finishAttempt(claimed, reference, { attempt: 'refused', payout: 'failed', message: why });
+        if (done) await recordPayoutReturned(done, attempt, err.providerMessage ?? 'refused by Flutterwave');
+      });
       return Payout.findById(claimed._id);
     }
     // No clear answer: it may exist at Flutterwave. Never retried automatically.
     await finishAttempt(claimed, reference, { attempt: 'unknown', payout: 'unknown', message: 'No answer from Flutterwave when sending' });
     return Payout.findById(claimed._id);
   }
-  await Payout.updateOne(
-    { _id: claimed._id, 'attempts.reference': reference },
-    { $set: { 'attempts.$.flutterwaveTransferId': transfer.id, 'attempts.$.status': 'processing' } }
-  );
-  if (['SUCCESSFUL', 'FAILED'].includes(String(transfer.status).toUpperCase())) {
-    await applyTransferStatus({ ...transfer, reference }, { flutterwave });
+  try {
+    await settleTransfer(claimed, reference, transfer, { flutterwave });
+  } catch (err) {
+    // The transfer exists at Flutterwave but couldn't be saved here. The
+    // attempt stays "sending"; the payouts job settles it from Flutterwave.
+    console.error(`[payouts] Transfer ${reference} was created at Flutterwave but couldn't be saved (${err.message}). The payouts job will settle it.`);
   }
   return Payout.findById(claimed._id);
+}
+
+// Saves the transfer Flutterwave created for an attempt, and its result if it
+// already has one. Safe to call more than once.
+async function settleTransfer(payout, reference, transfer, { flutterwave }) {
+  const id = String(transfer.id);
+  await Payout.updateOne({ _id: payout._id, attempts: { $elemMatch: { reference, flutterwaveTransferId: null } } }, { $set: { 'attempts.$.flutterwaveTransferId': id } });
+  await Payout.updateOne({ _id: payout._id, attempts: { $elemMatch: { reference, status: 'sending' } } }, { $set: { 'attempts.$.status': 'processing' } });
+  if (['SUCCESSFUL', 'FAILED'].includes(String(transfer.status).toUpperCase())) {
+    return applyTransferStatus({ ...transfer, reference }, { flutterwave });
+  }
+  return Payout.findById(payout._id);
 }
 
 async function finishAttempt(payout, reference, { attempt, payout: status, message, extra = {} }) {
@@ -279,20 +318,32 @@ export async function applyTransferStatus(transfer, { flutterwave }) {
   if (!payout) return null;
   const attempt = payout.attempts.find((a) => a.reference === transfer.reference || a.flutterwaveTransferId === String(transfer.id));
   if (!attempt || attempt !== latest(payout)) return payout; // an old attempt: already handled
+  if (!attempt.flutterwaveTransferId && transfer.id) {
+    // Found by its reference after an interrupted send: keep Flutterwave's id.
+    await Payout.updateOne({ _id: payout._id, attempts: { $elemMatch: { reference: attempt.reference, flutterwaveTransferId: null } } }, { $set: { 'attempts.$.flutterwaveTransferId': String(transfer.id) } });
+  }
 
+  // The payout's status and its ledger entries are saved together; a repeat
+  // (the webhook and the job both reporting it) finds the attempt finished.
   if (status === 'SUCCESSFUL') {
     const feeMinor = toMinor(transfer.fee);
-    const done = await finishAttempt(payout, attempt.reference, { attempt: 'successful', payout: 'paid', message: transfer.message, extra: { paidAt: new Date(), feeMinor } });
-    if (done) {
-      await recordPayoutPaid(done, latest(done), feeMinor);
-      await ReferralCredit.updateMany({ payout: done._id, status: 'held' }, { status: 'paid', paidAt: new Date() });
-    }
+    const done = await inTransaction(async () => {
+      const d = await finishAttempt(payout, attempt.reference, { attempt: 'successful', payout: 'paid', message: transfer.message, extra: { paidAt: new Date(), feeMinor } });
+      if (d) {
+        await recordPayoutPaid(d, latest(d), feeMinor);
+        await ReferralCredit.updateMany({ payout: d._id, status: 'held' }, { status: 'paid', paidAt: new Date() });
+      }
+      return d;
+    });
     return done ?? payout;
   }
   if (status === 'FAILED') {
-    const done = await finishAttempt(payout, attempt.reference, { attempt: 'failed', payout: 'failed', message: transfer.message || 'Failed at Flutterwave' });
+    const done = await inTransaction(async () => {
+      const d = await finishAttempt(payout, attempt.reference, { attempt: 'failed', payout: 'failed', message: transfer.message || 'Failed at Flutterwave' });
+      if (d) await recordPayoutReturned(d, latest(d), transfer.message || 'failed at Flutterwave');
+      return d;
+    });
     if (!done) return payout;
-    await recordPayoutReturned(done, latest(done), transfer.message || 'failed at Flutterwave');
     // One automatic retry, only after a confirmed FAILED, and only while the
     // seller is still payable to the same account.
     if (done.attempts.length < MAX_AUTO_ATTEMPTS && !(await stillPayable(done))) return sendPayout(done, 'auto_retry', { flutterwave });
@@ -307,8 +358,20 @@ export async function checkProcessingPayouts({ flutterwave, now = Date.now() }) 
   for (const payout of await Payout.find({ status: 'processing' }).limit(200)) {
     const attempt = latest(payout);
     if (!attempt.flutterwaveTransferId) {
-      // Sending was interrupted before Flutterwave answered: may or may not exist.
-      if (now - attempt.sentAt.getTime() > STUCK_SENDING_MS) {
+      // Sending was interrupted (the server stopped, or saving the answer
+      // failed): ask Flutterwave for a transfer with this attempt's reference.
+      let found = null;
+      try {
+        found = await flutterwave.findTransferByReference(attempt.reference);
+      } catch (err) {
+        console.warn(`[payouts] Couldn't look up transfer ${attempt.reference}: ${err.message}`);
+      }
+      if (found) {
+        console.warn(`[payouts] Transfer ${attempt.reference} found at Flutterwave after an interrupted send; recording it.`);
+        const after = await settleTransfer(payout, attempt.reference, found, { flutterwave });
+        if (after?.status !== 'processing') updated++;
+      } else if (now - attempt.sentAt.getTime() > STUCK_SENDING_MS) {
+        // Still not found: it may or may not exist. Never retried automatically.
         await finishAttempt(payout, attempt.reference, { attempt: 'unknown', payout: 'unknown', message: 'Sending was interrupted before Flutterwave answered' });
         updated++;
       }
@@ -342,25 +405,27 @@ export async function resolveUnknownPayout(payoutId, adminId, { outcome, note })
   const payout = await Payout.findOne({ _id: payoutId, status: 'unknown' });
   if (!payout) throw new HttpError(409, 'Only a payout with an unknown result can be settled this way.');
   const attempt = latest(payout);
-  const done = await Payout.findOneAndUpdate(
-    { _id: payout._id, status: 'unknown' },
-    {
-      $set: {
-        status: outcome === 'paid' ? 'paid' : 'failed',
-        resolvedBy: adminId,
-        resolutionNote: note,
-        ...(outcome === 'paid' ? { paidAt: new Date() } : { failureReason: `Confirmed not sent: ${note}` }),
+  return inTransaction(async () => {
+    const done = await Payout.findOneAndUpdate(
+      { _id: payout._id, status: 'unknown' },
+      {
+        $set: {
+          status: outcome === 'paid' ? 'paid' : 'failed',
+          resolvedBy: adminId,
+          resolutionNote: note,
+          ...(outcome === 'paid' ? { paidAt: new Date() } : { failureReason: `Confirmed not sent: ${note}` }),
+        },
       },
-    },
-    { returnDocument: 'after' }
-  );
-  if (!done) throw new HttpError(409, 'Only a payout with an unknown result can be settled this way.');
-  if (outcome === 'paid') {
-    await recordPayoutPaid(done, attempt, 0);
-    await ReferralCredit.updateMany({ payout: done._id, status: 'held' }, { status: 'paid', paidAt: new Date() });
-  }
-  else await recordPayoutReturned(done, attempt, `confirmed not sent by an admin: ${note}`);
-  return done;
+      { returnDocument: 'after' }
+    );
+    if (!done) throw new HttpError(409, 'Only a payout with an unknown result can be settled this way.');
+    if (outcome === 'paid') {
+      await recordPayoutPaid(done, attempt, 0);
+      await ReferralCredit.updateMany({ payout: done._id, status: 'held' }, { status: 'paid', paidAt: new Date() });
+    }
+    else await recordPayoutReturned(done, attempt, `confirmed not sent by an admin: ${note}`);
+    return done;
+  });
 }
 
 // ---- Seller view ----

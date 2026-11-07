@@ -2,7 +2,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 
 process.env.NODE_ENV = 'test';
@@ -17,12 +17,18 @@ process.env.FLW_WEBHOOK_HASH = 'test-webhook-hash';
 
 let mongo;
 
-// Starts a throwaway MongoDB. Where MongoDB's download site is unreachable, set
+// Starts a throwaway MongoDB as a one-node replica set, so transactions work
+// as they do on Atlas. Where MongoDB's download site is unreachable, set
 // MONGOMS_SYSTEM_BINARY to a local mongod binary.
 export async function startDb() {
-  mongo = await MongoMemoryServer.create();
+  mongo = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: 'wiredTiger' } });
   await mongoose.connect(mongo.getUri());
+  // Collections and indexes must exist before the first transaction uses them.
+  await Promise.all(Object.values(mongoose.models).map((m) => m.createCollection().then(() => m.syncIndexes())));
 }
+
+// The test database's connection string, e.g. for running a script against it.
+export const dbUri = () => mongo.getUri();
 
 export async function stopDb() {
   await mongoose.disconnect();
@@ -111,6 +117,10 @@ export function fakeFlutterwave({ rate = 1500 } = {}) {
       const t = fake.transfers.get(String(id));
       if (!t) throw Object.assign(new Error('Transfer not found'), { status: 502, refused: true });
       return { ...t };
+    },
+    async findTransferByReference(reference) {
+      const t = [...fake.transfers.values()].find((x) => x.reference === reference);
+      return t ? { ...t } : null;
     },
     // Flutterwave finishing a transfer
     setTransferStatus(id, status, message) {

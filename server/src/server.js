@@ -4,6 +4,7 @@ import { connectDB, disconnectDB } from './config/db.js';
 import { createApp } from './app.js';
 import { startEscrowJob } from './jobs/escrow.js';
 import { startPayoutJob } from './jobs/payouts.js';
+import { startReconciliationJob } from './jobs/reconciliation.js';
 import { startReservationJob } from './jobs/reservations.js';
 import { missingCloudinaryVars } from './services/imageStore.js';
 
@@ -34,6 +35,7 @@ connectDB(env.mongoUri);
 startReservationJob();
 startEscrowJob();
 startPayoutJob();
+startReconciliationJob();
 
 async function shutdown(signal) {
   console.log(`[server] ${signal} received, shutting down...`);

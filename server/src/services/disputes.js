@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { Dispute, Order, Refund, Shop } from '../models/index.js';
 import { MAX_EVIDENCE_PER_PERSON } from '../models/Dispute.js';
 import { detectFileType } from '../utils/fileType.js';
+import { inTransaction } from '../config/transactions.js';
 import { HttpError } from '../utils/HttpError.js';
 import { logAdminAction } from './adminLog.js';
 import { recordRefundFromEscrow, recordRelease, recordSettlementRelease } from './ledger.js';
@@ -83,9 +84,14 @@ export async function addEvidence(dispute, user, role, files, caption) {
 }
 
 // The admin's decision. outcome: release_to_seller | refund_full | refund_partial.
-export async function decideDispute(disputeId, admin, { outcome, refundMinor, reason }) {
+// requestId (optional, one per submit in the admin page) makes a repeat of the
+// same request, e.g. a double-click, return the decision already made.
+// Everything the decision changes (dispute, order, refund, ledger, referral
+// credit, admin log) is saved in one transaction.
+export async function decideDispute(disputeId, admin, { outcome, refundMinor, reason, requestId }) {
   const current = await Dispute.findById(disputeId);
   if (!current) throw new HttpError(404, 'Dispute not found.');
+  if (requestId && current.resolution?.requestId === requestId) return { dispute: current, order: await Order.findById(current.order) };
   const order = await Order.findById(current.order);
   if (!order || order.escrow?.status !== 'frozen') throw new HttpError(409, 'The payment for this order isn’t on hold.');
   const { totalMinor, currency } = order.charge;
@@ -94,11 +100,19 @@ export async function decideDispute(disputeId, admin, { outcome, refundMinor, re
     throw new HttpError(400, 'Please check the highlighted fields.', { refundMinor: 'Enter an amount above zero and below the order total (for the full amount, choose a full refund).' });
   }
 
+  return inTransaction(() => applyDecision(disputeId, order, admin, { outcome, refundAmount, reason, requestId }));
+}
+
+async function applyDecision(disputeId, order, admin, { outcome, refundAmount, reason, requestId }) {
+  const { currency } = order.charge;
+  // The same request, decided meanwhile (two at once): return that decision.
+  const repeat = requestId && (await Dispute.findOne({ _id: disputeId, 'resolution.requestId': requestId }));
+  if (repeat) return { dispute: repeat, order: await Order.findById(order._id) };
   // Claim the decision first, so it can only be made once.
   const now = new Date();
   const dispute = await Dispute.findOneAndUpdate(
     { _id: disputeId, isOpen: true },
-    { status: 'resolved', isOpen: false, resolution: { outcome, refundMinor: refundAmount, currency, resolvedBy: admin._id ?? admin, reason, at: now } },
+    { status: 'resolved', isOpen: false, resolution: { outcome, refundMinor: refundAmount, currency, resolvedBy: admin._id ?? admin, reason, at: now, ...(requestId && { requestId }) } },
     { returnDocument: 'after' }
   );
   if (!dispute) throw closed();
@@ -136,7 +150,7 @@ export async function decideDispute(disputeId, admin, { outcome, refundMinor, re
       { returnDocument: 'after' }
     );
     if (updated) {
-      const refund = await Refund.create({ order: order._id, shop: order.shop, buyer: order.buyer, dispute: dispute._id, kind: 'dispute', currency, amountMinor: refundAmount, reason, decidedBy: by });
+      const [refund] = await Refund.create([{ order: order._id, shop: order.shop, buyer: order.buyer, dispute: dispute._id, kind: 'dispute', currency, amountMinor: refundAmount, reason, decidedBy: by }]);
       await recordRefundFromEscrow(refund, order.orderNumber);
       if (!full) {
         await recordSettlementRelease(updated, settlement, { reason: 'dispute_resolved' });

@@ -314,6 +314,62 @@ describe('sending (test mode)', () => {
     assert.equal((await onlyPayout()).status, 'processing');
   });
 
+  test('Flutterwave made the transfer but saving its answer failed: the job finds it by reference and settles it once', async () => {
+    const { shop } = await seller('ada');
+    await releasedOrder(shop, 200_000);
+    const run = await createPayoutRun({ ...deps, now: DAY1 });
+    // The first write after Flutterwave answers fails (as if the server died).
+    const original = Payout.updateOne;
+    Payout.updateOne = function () {
+      Payout.updateOne = original;
+      throw new Error('simulated crash');
+    };
+    try {
+      assert.equal((await approve(run)).status, 200);
+    } finally {
+      Payout.updateOne = original;
+    }
+    let payout = await onlyPayout();
+    assert.deepEqual([payout.status, payout.attempts[0].status, payout.attempts[0].flutterwaveTransferId], ['processing', 'sending', undefined]);
+    assert.equal((await totals(shop)).inTransitMinor, 200_000, 'the intent was saved before sending');
+    assert.equal(flw.transferRequests.length, 1);
+
+    flw.setTransferStatus('5000', 'SUCCESSFUL');
+    assert.equal(await checkProcessingPayouts(deps), 1);
+    payout = await onlyPayout();
+    assert.deepEqual([payout.status, payout.attempts[0].status, payout.attempts[0].flutterwaveTransferId], ['paid', 'successful', '5000']);
+    assert.deepEqual(await totals(shop), { currency: 'NGN', owedMinor: 0, inTransitMinor: 0, paidMinor: 200_000 });
+
+    // Again, and the webhook: nothing more, and never sent a second time.
+    const before = await LedgerEntry.countDocuments();
+    await checkProcessingPayouts(deps);
+    await request(app).post('/api/payments/flutterwave/webhook').set('verif-hash', 'test-webhook-hash').send({ event: 'transfer.completed', data: { id: '5000' } });
+    assert.equal(await LedgerEntry.countDocuments(), before);
+    assert.equal(await LedgerEntry.countDocuments({ transactionId: `payout-paid:${payout._id}` }), 2);
+    assert.equal(flw.transferRequests.length, 1);
+    await assertBalanced();
+  });
+
+  test('a send interrupted before Flutterwave got it: not found there, "unknown" after 10 minutes, never retried', async () => {
+    const { shop } = await seller('ada');
+    await releasedOrder(shop, 200_000);
+    const run = await createPayoutRun({ ...deps, now: DAY1 });
+    await approve(run);
+    // As if the server stopped before the request reached Flutterwave.
+    flw.transfers.clear();
+    let payout = await onlyPayout();
+    await Payout.updateOne({ _id: payout._id }, { $set: { 'attempts.0.status': 'sending' }, $unset: { 'attempts.0.flutterwaveTransferId': 1 } });
+    const sentAt = payout.attempts[0].sentAt.getTime();
+    assert.equal(await checkProcessingPayouts({ ...deps, now: sentAt + 5 * 60_000 }), 0);
+    assert.equal((await onlyPayout()).status, 'processing', 'may still be on its way');
+    assert.equal(await checkProcessingPayouts({ ...deps, now: sentAt + 11 * 60_000 }), 1);
+    payout = await onlyPayout();
+    assert.equal(payout.status, 'unknown');
+    assert.equal(flw.transferRequests.length, 1, 'never retried');
+    assert.equal((await totals(shop)).inTransitMinor, 200_000, 'stays in transit until an admin checks');
+    await assertBalanced();
+  });
+
   test('refused by Flutterwave (e.g. low balance): failed, back to owed, no automatic retry', async () => {
     const { shop } = await seller('ada');
     await releasedOrder(shop, 200_000);

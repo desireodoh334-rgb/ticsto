@@ -6,6 +6,7 @@ import { api, errorText } from '../../api/client.js';
 import { formatDate, formatDateTime, formatMoney } from '../../utils/money.js';
 import { plural } from '../../utils/plural.js';
 import styles from './Admin.module.css';
+import { newRequestId } from '../../utils/requestId.js';
 
 const REASONS = { not_received: 'Not received', not_as_described: 'Not as described', damaged: 'Damaged', other: 'Other' };
 const OUTCOMES = { release_to_seller: 'Released to seller', refund_full: 'Full refund', refund_partial: 'Partial refund' };
@@ -16,11 +17,12 @@ function SentForm({ refund, onDone }) {
   const [ref, setRef] = useState('');
   const [reason, setReason] = useState('');
   const [state, setState] = useState({});
+  const [requestId] = useState(newRequestId);
   async function submit(e) {
     e.preventDefault();
     setState({ busy: true });
     try {
-      await api(`/admin/refunds/${refund.id}/sent`, { method: 'POST', body: { flutterwaveRef: ref, reason } });
+      await api(`/admin/refunds/${refund.id}/sent`, { method: 'POST', body: { flutterwaveRef: ref, reason, requestId } });
       onDone();
     } catch (err) {
       setState({ error: errorText(err), fields: err.fields });
