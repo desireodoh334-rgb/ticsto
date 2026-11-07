@@ -8,6 +8,7 @@ import { formatDate, formatMoney } from '../../utils/money.js';
 import { plural } from '../../utils/plural.js';
 import { useForm } from '../auth/useForm.js';
 import styles from './Seller.module.css';
+import { payoutAccountText } from './payoutAccountText.js';
 
 const PAYOUT_LABELS = {
   awaiting_approval: 'In the next payout run',
@@ -17,23 +18,6 @@ const PAYOUT_LABELS = {
   unknown: 'Being checked',
 };
 
-// Never show the name on the ID or at the bank: only that they don't match.
-export const NAME_MISMATCH_TEXT = 'The account name doesn’t match your verified ID. Use an account in your own name.';
-export const NAME_UNCHECKED_TEXT = 'We couldn’t confirm the account name yet. We’ll review it.';
-
-function reviewText(account) {
-  if (account.review === 'verified') return REVIEW_TEXT.verified;
-  if (account.nameCheck === 'mismatch' || account.nameMatches === false) return NAME_MISMATCH_TEXT;
-  if (account.nameCheck === 'unchecked') return NAME_UNCHECKED_TEXT;
-  return REVIEW_TEXT[account.review] ?? '';
-}
-
-const REVIEW_TEXT = {
-  unverified: 'We check the account name with your bank before your first payout.',
-  verified: 'Checked. Payouts go to this account.',
-  name_mismatch: 'The account name doesn’t match your verified ID. Use an account in your own name.',
-  changed: 'You changed your payout account. Payouts are on hold until TICSTO approves the change.',
-};
 
 function AccountForm({ account, onSaved, onCancel }) {
   const banks = useBanks();
@@ -138,7 +122,7 @@ export default function SellerPayoutsPage() {
                 {account.accountName}, ending {account.accountLast4}
               </dd>
             </dl>
-            <p className={styles.note}>{reviewText(account)}</p>
+            <p className={styles.note}>{payoutAccountText(account)}</p>
             <button type="button" className="btn btn-secondary" onClick={() => setEditing(true)}>
               Change payout account
             </button>

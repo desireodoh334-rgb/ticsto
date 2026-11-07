@@ -1,5 +1,5 @@
 import { inTransaction } from '../config/transactions.js';
-import { Shop, ShopVerification } from '../models/index.js';
+import { legalNameOf, Shop, ShopVerification } from '../models/index.js';
 import { logAdminAction } from './adminLog.js';
 import { decryptString, encryptString } from '../utils/encryption.js';
 import { HttpError } from '../utils/HttpError.js';
@@ -78,7 +78,7 @@ export async function checkAccountName(shop, flutterwave, { beforePayout = false
   } catch (err) {
     console.warn(`[payouts] Couldn't check the account name for shop ${shop.id}: ${err.message}`);
   }
-  const nameMatch = resolvedName ? matchNames(verification.legalName, resolvedName) : 'unchecked';
+  const nameMatch = resolvedName ? matchNames(legalNameOf(verification), resolvedName) : 'unchecked';
   const current = shop.payout.review?.status ?? 'unverified';
   let status = current;
   if (current === 'unverified' && nameMatch !== 'unchecked') status = nameMatch === 'match' ? (beforePayout ? 'verified' : 'unverified') : 'name_mismatch';
