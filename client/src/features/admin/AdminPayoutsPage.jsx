@@ -22,11 +22,12 @@ const NAME_MATCH = {
   match: { label: 'Name matches ID', className: styles.badgeGood },
   partial: { label: 'Partial name match', className: styles.badgeWarn },
   mismatch: { label: 'Name doesn’t match ID', className: styles.badgeBad },
+  // No name came back from the bank: never treated as a match.
+  unchecked: { label: 'Not checked', className: styles.badgeWarn },
 };
 
 export function NameMatchBadge({ result }) {
-  const m = NAME_MATCH[result];
-  if (!m) return <span className={styles.muted}>Not checked yet</span>;
+  const m = NAME_MATCH[result] ?? NAME_MATCH.unchecked;
   return <span className={`${styles.badge} ${m.className}`}>{m.label}</span>;
 }
 
@@ -58,7 +59,15 @@ function ApproveAccount({ account, busy, act, state }) {
         act(account.shop.id, path, { reason });
       }}
     >
-      <Field label="Why approve it anyway?" as="textarea" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} error={mine ? state.fields?.reason : undefined} />
+      <Field
+        label="Why approve it anyway?"
+        hint={account.nameMatch === 'unchecked' ? 'The bank didn’t return a name. Say how you checked the account (at least 10 characters).' : 'At least 10 characters.'}
+        as="textarea"
+        rows={2}
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        error={mine ? state.fields?.reason : undefined}
+      />
       <button type="submit" className="btn btn-primary" disabled={busy}>
         Approve account
       </button>{' '}
@@ -200,6 +209,13 @@ export default function AdminPayoutsPage() {
                     </td>
                     <td>
                       <ApproveAccount account={a} busy={!!action.busy} act={act} state={action} />
+                      {a.nameMatch !== 'match' && (
+                        <p>
+                          <button type="button" className="btn btn-secondary" disabled={!!action.busy} onClick={() => act(`recheck-${a.shop.id}`, `/admin/shops/${a.shop.id}/payout-account/recheck`)}>
+                            {action.busy === `recheck-${a.shop.id}` ? 'Checking…' : 'Re-check name'}
+                          </button>
+                        </p>
+                      )}
                     </td>
                   </tr>
                 ))}

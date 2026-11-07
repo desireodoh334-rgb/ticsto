@@ -59,46 +59,58 @@ export async function setPayoutAccount(shop, { bankCode, accountNumber, accountN
 }
 
 // Asks the bank (through Flutterwave) for the account holder's name and
-// compares it with the ID name. Stores the result on the account and returns
-// the review status: a new account that matches stays "unverified" and is
-// confirmed before the first payout; partial or mismatch holds it as
-// "name_mismatch" for an admin; a changed account stays "changed" until an
-// admin approves it. Returns null when the bank couldn't be reached (checked
-// again at the next payout run).
+// compares it with the ID name. Stores the result on the account:
+//   match / partial / mismatch  the bank answered with a name
+//   unchecked                   no name came back (lookup failed, returned
+//                               nothing, or isn't available); never a match
+// Returns the review status. Only a match can be approved automatically
+// before the first payout; partial or mismatch hold a new account as
+// "name_mismatch"; unchecked leaves it waiting (the payout job and the
+// admin's "Re-check name" try again). A changed account stays "changed" until
+// an admin approves it. Returns null when the name couldn't be checked.
 export async function checkAccountName(shop, flutterwave, { beforePayout = false } = {}) {
   const verification = await ShopVerification.findOne({ shop: shop._id });
   if (!verification || !shop.payout?.bankCode) return null;
-  let resolved;
+  let resolvedName = '';
   try {
-    resolved = await flutterwave.resolveAccount({ accountNumber: decryptString(verification.payoutAccountNumberEncrypted), bankCode: shop.payout.bankCode });
+    const resolved = await flutterwave.resolveAccount({ accountNumber: decryptString(verification.payoutAccountNumberEncrypted), bankCode: shop.payout.bankCode });
+    resolvedName = String(resolved?.accountName ?? '').trim();
   } catch (err) {
     console.warn(`[payouts] Couldn't check the account name for shop ${shop.id}: ${err.message}`);
-    return null;
   }
-  const nameMatch = matchNames(verification.legalName, resolved.accountName);
+  const nameMatch = resolvedName ? matchNames(verification.legalName, resolvedName) : 'unchecked';
   const current = shop.payout.review?.status ?? 'unverified';
   let status = current;
-  if (current === 'unverified') status = nameMatch === 'match' ? (beforePayout ? 'verified' : 'unverified') : 'name_mismatch';
+  if (current === 'unverified' && nameMatch !== 'unchecked') status = nameMatch === 'match' ? (beforePayout ? 'verified' : 'unverified') : 'name_mismatch';
   await Shop.updateOne(
     { _id: shop._id, 'payout.bankCode': shop.payout.bankCode, 'payout.accountLast4': shop.payout.accountLast4, 'payout.review.status': current },
-    { $set: { 'payout.review.status': status, 'payout.review.nameMatch': nameMatch, 'payout.review.resolvedName': resolved.accountName, 'payout.review.checkedAt': new Date() } }
+    { $set: { 'payout.review.status': status, 'payout.review.nameMatch': nameMatch, 'payout.review.resolvedName': resolvedName || null, 'payout.review.checkedAt': new Date() } }
   );
-  return status;
+  return nameMatch === 'unchecked' ? null : status;
 }
 
-// What an admin must give to approve an account: a typed reason when the
-// names don't fully match.
-export const approvalNeedsReason = (shop) => ['partial', 'mismatch'].includes(shop.payout?.review?.nameMatch) || shop.payout?.review?.status === 'name_mismatch';
+// Accounts an admin should look at: held for a name mismatch or a change, and
+// new accounts whose name couldn't be checked.
+export const ACCOUNTS_TO_REVIEW = {
+  $or: [{ 'payout.review.status': { $in: ['name_mismatch', 'changed'] } }, { 'payout.review.status': 'unverified', 'payout.review.nameMatch': 'unchecked' }],
+};
 
-// An admin approves a held payout account (name mismatch or account change).
-// A partial or mismatched name needs a typed reason; the approval is written
-// to the admin action log with it.
+// Only a full match is approved without a reason. Unchecked (or never
+// checked), partial and mismatch need a typed reason.
+export const nameCheckResult = (shop) => shop.payout?.review?.nameMatch ?? 'unchecked';
+export const approvalNeedsReason = (shop) => nameCheckResult(shop) !== 'match';
+export const MIN_APPROVAL_REASON = 10;
+
+// An admin approves a held payout account (name mismatch, unchecked name or
+// account change). Anything but a full match needs a typed reason; the
+// approval is written to the admin action log with it and the result.
 export async function approvePayoutAccount(shopId, admin, { reason } = {}) {
   const current = await Shop.findOne({ _id: shopId, 'payout.bankCode': { $exists: true }, 'payout.review.status': { $in: ['name_mismatch', 'changed', 'unverified'] } });
   if (!current) throw new HttpError(409, 'This payout account has nothing waiting for approval.');
-  const needsReason = approvalNeedsReason(current);
-  if (needsReason && !(reason && reason.trim().length >= 5)) {
-    throw new HttpError(400, 'Please check the highlighted fields.', { reason: 'The account name doesn’t match the seller’s ID. Type why you are approving it anyway (at least 5 characters).' });
+  const result = nameCheckResult(current);
+  if (approvalNeedsReason(current) && !(reason && reason.trim().length >= MIN_APPROVAL_REASON)) {
+    const why = result === 'unchecked' ? 'The account name couldn’t be checked with the bank.' : 'The account name doesn’t match the seller’s ID.';
+    throw new HttpError(400, 'Please check the highlighted fields.', { reason: `${why} Type why you are approving it anyway (at least ${MIN_APPROVAL_REASON} characters).` });
   }
   const review = current.payout.review;
   return inTransaction(async () => {
@@ -110,8 +122,17 @@ export async function approvePayoutAccount(shopId, admin, { reason } = {}) {
     if (!shop) throw new HttpError(409, 'This payout account changed meanwhile. Please reload and try again.');
     await logAdminAction(admin, 'payout_account_approved', 'shop', shop._id, {
       ...(reason?.trim() && { reason: reason.trim() }),
-      details: { nameMatch: review.nameMatch ?? null, previousStatus: review.status, accountLast4: shop.payout.accountLast4 },
+      details: { nameMatch: result, previousStatus: review.status, accountLast4: shop.payout.accountLast4 },
     });
     return shop;
   });
+}
+
+// An admin runs the name check again (e.g. after the bank lookup failed).
+export async function recheckPayoutAccount(shopId, flutterwave) {
+  const shop = await Shop.findOne({ _id: shopId, 'payout.bankCode': { $exists: true } });
+  if (!shop) throw new HttpError(404, 'This shop has no payout account to check.');
+  if (shop.payout.review?.status === 'verified') throw new HttpError(409, 'This payout account is already approved.');
+  await checkAccountName(shop, flutterwave);
+  return Shop.findById(shopId);
 }

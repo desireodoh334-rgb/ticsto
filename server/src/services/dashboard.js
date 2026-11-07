@@ -1,4 +1,5 @@
 import { Dispute, LedgerEntry, ListingReport, Order, PayoutRun, Product, Shop, User } from '../models/index.js';
+import { ACCOUNTS_TO_REVIEW } from './payoutAccount.js';
 import { lastEscrowCheck } from '../jobs/reconciliation.js';
 
 // The admin dashboard (step 10). Everything is computed from existing data
@@ -158,7 +159,7 @@ async function needsYou() {
     Product.countDocuments({ status: 'pending' }),
     Dispute.countDocuments({ isOpen: true }),
     ListingReport.countDocuments({ status: { $in: ['open', 'reviewing'] } }),
-    Shop.countDocuments({ 'payout.review.status': { $in: ['name_mismatch', 'changed'] } }),
+    Shop.countDocuments(ACCOUNTS_TO_REVIEW),
     PayoutRun.countDocuments({ status: 'awaiting_approval' }),
   ]);
   return { shops, products, disputes, reports, payoutAccounts, payoutRuns };

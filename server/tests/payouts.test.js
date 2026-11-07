@@ -9,7 +9,9 @@ import { AdminAction, LedgerEntry, Order, Payout, PayoutRun, Shop, ShopVerificat
 import { clearBankCache } from '../src/services/banks.js';
 import { recordPayment, recordRelease } from '../src/services/ledger.js';
 import { checkProcessingPayouts, createPayoutRun, sellerPayoutTotals } from '../src/services/payouts.js';
+import { checkAccountName } from '../src/services/payoutAccount.js';
 import { payoutAccountHash } from '../src/services/referrals.js';
+import { flagUncheckedPayoutApprovals } from '../src/migrations/index.js';
 import { encryptString } from '../src/utils/encryption.js';
 import { env } from '../src/config/env.js';
 import { hashPassword } from '../src/utils/password.js';
@@ -91,6 +93,7 @@ async function assertBalanced() {
 const totals = async (shop) => (await sellerPayoutTotals(shop._id))[0] ?? { owedMinor: 0, inTransitMinor: 0, paidMinor: 0 };
 const admin = () => login('admin@example.com', 'admin');
 const approve = async (run, a = app) => request(a).post(`/api/admin/payouts/runs/${run.id}/approve`).set('Cookie', await admin());
+const checkAccountNameNow = async (shop) => checkAccountName(await Shop.findById(shop._id), flw);
 const onlyPayout = async () => {
   const [p] = await Payout.find();
   return p;
@@ -449,7 +452,11 @@ describe('payout accounts', () => {
     const run = await createPayoutRun({ ...deps, now: DAY1 });
     assert.equal(run.held[0].reason, 'account_review');
 
-    const ok = await request(app).post(`/api/admin/shops/${shop.id}/payout-account/approve`).set('Cookie', await admin());
+    // The bank returned no name for the new number: unchecked, so a reason is needed.
+    assert.equal((await Shop.findById(shop._id)).payout.review.nameMatch, 'unchecked');
+    const noReason = await request(app).post(`/api/admin/shops/${shop.id}/payout-account/approve`).set('Cookie', await admin());
+    assert.equal(noReason.status, 400);
+    const ok = await request(app).post(`/api/admin/shops/${shop.id}/payout-account/approve`).set('Cookie', await admin()).send({ reason: 'Checked the new account by phone with the seller' });
     assert.equal(ok.status, 200);
     assert.equal(ok.body.account.review, 'verified');
   });
@@ -521,6 +528,94 @@ describe('payout accounts', () => {
     await approve(run);
     assert.equal(flw.transferRequests.length, 0);
     assert.equal((await onlyPayout()).status, 'cancelled');
+  });
+
+  test('an unchecked name (no name from the bank) is never a match: approved only with a 10-character reason, logged', async () => {
+    const { shop, number, cookie } = await seller('unk', { bankCode: null });
+    flw.accountNames.delete(number); // the lookup fails
+    const res = await request(app).put('/api/seller/payout-account').set('Cookie', await cookie()).send({ bankCode: '044', accountNumber: number, accountName: 'Adaeze Okafor' });
+    assert.deepEqual([res.body.account.review, res.body.account.nameCheck, res.body.account.nameMatches], ['unverified', 'unchecked', null]);
+    assert.doesNotMatch(JSON.stringify(res.body), /legalName|Okafor Adaeze/);
+    const s = await Shop.findById(shop._id);
+    assert.deepEqual([s.payout.review.nameMatch, s.payout.review.resolvedName], ['unchecked', null]);
+
+    const row = (await request(app).get('/api/admin/payouts').set('Cookie', await admin())).body.accountsToReview.find((a) => a.shop.id === shop.id);
+    assert.deepEqual([row.nameMatch, row.needsReason], ['unchecked', true], 'listed for review');
+
+    const approve = async (body) => request(app).post(`/api/admin/shops/${shop.id}/payout-account/approve`).set('Cookie', await admin()).send(body);
+    for (const body of [{}, { reason: 'looks ok' }]) {
+      const r = await approve(body);
+      assert.equal(r.status, 400, JSON.stringify(body));
+      assert.match(r.body.error.fields.reason, /couldn’t be checked.*at least 10 characters/);
+    }
+    const ok = await approve({ reason: 'Called the bank; account is in her name' });
+    assert.equal(ok.status, 200);
+    const log = await AdminAction.findOne({ action: 'payout_account_approved' });
+    assert.deepEqual([log.reason, log.details.nameMatch], ['Called the bank; account is in her name', 'unchecked']);
+  });
+
+  test('a bank that answers with an empty name counts as unchecked, not as a mismatch or match', async () => {
+    const { shop, number, cookie } = await seller('empty', { bankCode: null });
+    const original = flw.resolveAccount;
+    flw.resolveAccount = async () => ({ accountName: '   ' });
+    try {
+      await request(app).put('/api/seller/payout-account').set('Cookie', await cookie()).send({ bankCode: '044', accountNumber: number, accountName: 'Adaeze Okafor' });
+    } finally {
+      flw.resolveAccount = original;
+    }
+    assert.equal((await Shop.findById(shop._id)).payout.review.nameMatch, 'unchecked');
+  });
+
+  test('automatic approval before the first payout only for a match; unchecked, partial and mismatch are held', async () => {
+    const cases = { good: 'OKAFOR ADAEZE CHIOMA', part: 'ADAEZE NWOSU', bad: 'JOHN DOE', none: null };
+    const shops = {};
+    for (const [slug, bankName] of Object.entries(cases)) {
+      const s = await seller(slug, bankName ? { bankName } : {});
+      if (!bankName) flw.accountNames.delete(s.number);
+      await releasedOrder(s.shop, 200_000);
+      shops[slug] = s.shop;
+    }
+    const run = await createPayoutRun({ ...deps, now: DAY1 });
+    const held = Object.fromEntries(await Promise.all(run.held.map(async (h) => [(await Shop.findById(h.shop)).slug, h.reason])));
+    assert.deepEqual(held, { part: 'name_mismatch', bad: 'name_mismatch', none: 'name_check_failed' });
+    const review = async (slug) => (await Shop.findById(shops[slug]._id)).payout.review;
+    assert.deepEqual([(await review('good')).status, (await review('good')).nameMatch], ['verified', 'match']);
+    assert.deepEqual([(await review('none')).status, (await review('none')).nameMatch], ['unverified', 'unchecked']);
+    assert.deepEqual((await Payout.find()).map((p) => String(p.shop)), [String(shops.good._id)]);
+  });
+
+  test('“Re-check name” runs the lookup again and updates the result', async () => {
+    const { shop, number } = await seller('again', { bankName: 'OKAFOR ADAEZE' });
+    const bankName = flw.accountNames.get(number);
+    flw.accountNames.delete(number);
+    await checkAccountNameNow(shop);
+    assert.equal((await Shop.findById(shop._id)).payout.review.nameMatch, 'unchecked');
+
+    const recheck = async () => request(app).post(`/api/admin/shops/${shop.id}/payout-account/recheck`).set('Cookie', await admin());
+    assert.equal((await recheck()).body.nameMatch, 'unchecked', 'still failing');
+    flw.accountNames.set(number, bankName); // the bank answers now
+    const res = await recheck();
+    assert.equal(res.status, 200);
+    assert.deepEqual([res.body.nameMatch, res.body.needsReason, res.body.resolvedName], ['match', false, 'OKAFOR ADAEZE']);
+    assert.equal((await request(app).post(`/api/admin/shops/${shop.id}/payout-account/approve`).set('Cookie', await admin()).send({})).status, 200, 'a match approves normally');
+    assert.equal((await recheck()).status, 409, 'nothing to re-check once approved');
+  });
+
+  test('earlier one-click approvals of unchecked accounts stay approved and are flagged once in the action log', async () => {
+    const adminUser = await User.create({ name: 'A', email: 'flag-admin@example.com', country: 'NG', role: 'admin', passwordHash: 'x' });
+    const { shop: cythia } = await seller('cythia', { review: 'verified' }); // approved before the name was checked
+    const { shop: fine } = await seller('fine', { review: 'verified' });
+    await Shop.updateOne({ _id: fine._id }, { 'payout.review.nameMatch': 'match' });
+    await AdminAction.create({ admin: adminUser._id, action: 'payout_account_approved', targetType: 'shop', targetId: cythia._id });
+    await AdminAction.create({ admin: adminUser._id, action: 'payout_account_approved', targetType: 'shop', targetId: fine._id, details: { nameMatch: 'match' } });
+    await AdminAction.create({ admin: adminUser._id, action: 'payout_account_approved', targetType: 'shop', targetId: fine._id, reason: 'Checked by hand earlier', details: { nameMatch: 'unchecked' } });
+
+    assert.equal(await flagUncheckedPayoutApprovals(), 1);
+    const flag = await AdminAction.findOne({ action: 'payout_account_unchecked_approval' });
+    assert.deepEqual([String(flag.targetId), flag.reason, flag.details.nameMatch], [String(cythia._id), 'Approved without name check', 'unchecked']);
+    assert.equal((await Shop.findById(cythia._id)).payout.review.status, 'verified', 'stays approved');
+    assert.equal(await flagUncheckedPayoutApprovals(), null, 'runs once');
+    assert.equal(await AdminAction.countDocuments({ action: 'payout_account_unchecked_approval' }), 1);
   });
 
   test('new applications are bank only and can pick a bank from the list', async () => {

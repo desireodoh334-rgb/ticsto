@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { business } from '../config/business.js';
 import { Payout, PayoutRun, Shop, ShopVerification } from '../models/index.js';
 import { bankList } from '../services/banks.js';
-import { approvalNeedsReason, approvePayoutAccount, setPayoutAccount } from '../services/payoutAccount.js';
+import { ACCOUNTS_TO_REVIEW, approvalNeedsReason, approvePayoutAccount, nameCheckResult, recheckPayoutAccount, setPayoutAccount } from '../services/payoutAccount.js';
 import { referrerTotals } from '../services/referralCredits.js';
 import { approvePayoutRun, createPayoutRun, rejectPayoutRun, resolveUnknownPayout, retryPayout, sellerPayoutTotals } from '../services/payouts.js';
 import { HttpError } from '../utils/HttpError.js';
@@ -57,7 +57,9 @@ export function payoutAccountView(shop) {
     needsBank: !p.bankCode,
     review: p.review?.status ?? 'unverified',
     // Only whether it matches, never the name on the ID or at the bank.
-    nameMatches: p.review?.nameMatch ? p.review.nameMatch === 'match' : null,
+    nameMatches: ['match', 'partial', 'mismatch'].includes(p.review?.nameMatch) ? p.review.nameMatch === 'match' : null,
+    // match | mismatch | unchecked | null (not checked yet). Partial counts as a mismatch for the seller.
+    nameCheck: { match: 'match', partial: 'mismatch', mismatch: 'mismatch', unchecked: 'unchecked' }[p.review?.nameMatch] ?? null,
   };
 }
 
@@ -93,7 +95,7 @@ export async function listPayoutRuns(req, res) {
   const runs = await PayoutRun.find().sort({ createdAt: -1 }).limit(30);
   const [attention, accounts] = await Promise.all([
     Payout.find({ status: { $in: ['failed', 'unknown'] } }).sort({ updatedAt: -1 }).limit(100).populate('shop', 'name slug'),
-    Shop.find({ 'payout.review.status': { $in: ['name_mismatch', 'changed'] } }, { name: 1, slug: 1, payout: 1 }).limit(100),
+    Shop.find(ACCOUNTS_TO_REVIEW, { name: 1, slug: 1, payout: 1 }).limit(100),
   ]);
   const verifications = await ShopVerification.find({ shop: { $in: accounts.map((s) => s._id) } }, { shop: 1, legalName: 1 });
   const idNames = new Map(verifications.map((v) => [String(v.shop), v.legalName]));
@@ -111,7 +113,7 @@ export async function listPayoutRuns(req, res) {
       // Admins see the name the bank has and the ID name, and how they compare
       resolvedName: s.payout.review.resolvedName,
       idName: idNames.get(String(s._id)) ?? null,
-      nameMatch: s.payout.review.nameMatch ?? null,
+      nameMatch: nameCheckResult(s),
       needsReason: approvalNeedsReason(s),
     })),
   });
@@ -176,4 +178,10 @@ export async function approveAccount(req, res) {
 // for the next payout, paid, reversed, and how many shops they referred.
 export async function myReferrals(req, res) {
   res.json({ totals: await referrerTotals(req.shop._id), minimumMinor: business.payoutMinimumMinor });
+}
+
+// An admin re-runs the account name check with the bank.
+export async function recheckAccount(req, res) {
+  const shop = await recheckPayoutAccount(validId(req.params.id, 'Shop'), req.app.locals.flutterwave);
+  res.json({ nameMatch: nameCheckResult(shop), resolvedName: shop.payout.review?.resolvedName ?? null, review: shop.payout.review?.status, needsReason: approvalNeedsReason(shop) });
 }
