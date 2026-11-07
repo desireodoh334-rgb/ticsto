@@ -37,7 +37,8 @@ Status: ⏳ waiting on you · ✅ done · 💤 not needed yet
 
 | # | Item | Variable | Where | Status |
 |---|---|---|---|---|
-| 2.5 | Email provider (e.g. Resend, Brevo, SendGrid) for email verification and password reset. Deferred; not needed until we add those. | `EMAIL_API_KEY`, `EMAIL_FROM` | `server/.env` | 💤 |
+| 2.5 | Email provider for verification links (built; printed in the terminal until a provider is connected) and later password reset. Choose Resend, Brevo or SMTP; connecting it is a later step, then its key goes in `server/.env` (name given then). | `MAIL_PROVIDER`, `MAIL_FROM` | `server/.env` | 💤 |
+| 2.7 | SMS provider for seller phone codes (built behind `PHONE_VERIFICATION=off`). Choose one (e.g. Termii, Africa's Talking, Twilio); connecting it is a later step. | `PHONE_VERIFICATION`, `SMS_PROVIDER` | `server/.env` | 💤 |
 
 ## Assets
 
@@ -118,3 +119,6 @@ Approved by you on 2026-10-13. Ask before changing any of these.
 | 4.2 | Changing an approved product's title, description, images or category sends it back to the approval queue; price and stock changes don't. |
 | 4.3 | Product photos: up to 8 images, 5 MB each, JPEG/PNG/WebP. |
 | 4.4 | Search uses MongoDB's built-in text search for now. |
+| T.1 | Payout name match: the bank's account name vs the legal name on the seller's ID. Match = at least 2 name parts agree (case, accents, punctuation, order, titles ignored; extra/missing middle names allowed; one initial may stand for a name). Partial and mismatch need a typed admin reason to approve. The seller is never shown either name. (2026-11-07) |
+| T.2 | Email verification before applying and before a shop goes live: single-use link, 24 hours, 3 sends per hour. Existing admins and shop owners marked verified once. Phone: Nigerian format required; SMS code only when `PHONE_VERIFICATION=on` (6 digits, 10 minutes, 5 tries). (2026-11-07) |
+| T.3 | New-seller hold: `NEW_SELLER_ORDER_COUNT=3`, `NEW_SELLER_EXTRA_ESCROW_DAYS=7`, stored on the order at shipping, automatic release only; admins can waive it per shop with a reason. (2026-11-07) |

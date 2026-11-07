@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
-import { LedgerEntry, Order, Payout, PayoutRun, Shop, ShopVerification, User } from '../src/models/index.js';
+import { AdminAction, LedgerEntry, Order, Payout, PayoutRun, Shop, ShopVerification, User } from '../src/models/index.js';
 import { clearBankCache } from '../src/services/banks.js';
 import { recordPayment, recordRelease } from '../src/services/ledger.js';
 import { checkProcessingPayouts, createPayoutRun, sellerPayoutTotals } from '../src/services/payouts.js';
@@ -32,7 +32,7 @@ beforeEach(async () => {
 });
 
 async function login(email, role = 'buyer') {
-  if (!(await User.exists({ email }))) await User.create({ name: email, email, country: 'NG', role, passwordHash: await hashPassword('password123') });
+  if (!(await User.exists({ email }))) await User.create({ name: email, email, country: 'NG', role, emailVerified: true, passwordHash: await hashPassword('password123') });
   return sessionCookie(await request(app).post('/api/auth/login').send({ email, password: 'password123' }));
 }
 
@@ -452,6 +452,75 @@ describe('payout accounts', () => {
     const ok = await request(app).post(`/api/admin/shops/${shop.id}/payout-account/approve`).set('Cookie', await admin());
     assert.equal(ok.status, 200);
     assert.equal(ok.body.account.review, 'verified');
+  });
+
+  test('a name that doesn’t match the ID: checked on save, never paid, approved only with a reason that is logged', async () => {
+    const { shop, number, cookie } = await seller('mm', { bankCode: null, bankName: 'JOHN DOE' });
+    const res = await request(app).put('/api/seller/payout-account').set('Cookie', await cookie()).send({ bankCode: '044', accountNumber: number, accountName: 'Adaeze Okafor' });
+    assert.equal(res.status, 200);
+    assert.deepEqual([res.body.account.review, res.body.account.nameMatches], ['name_mismatch', false]);
+    assert.doesNotMatch(JSON.stringify(res.body), /JOHN DOE|Okafor Adaeze|"legalName"/i, 'the seller never sees the bank or ID name');
+    assert.equal((await Shop.findById(shop._id)).payout.review.nameMatch, 'mismatch');
+
+    await releasedOrder(shop, 200_000);
+    const run = await createPayoutRun({ ...deps, now: DAY1 });
+    assert.deepEqual([run.payoutCount, run.held[0].reason], [0, 'name_mismatch']);
+
+    const list = await request(app).get('/api/admin/payouts').set('Cookie', await admin());
+    const row = list.body.accountsToReview[0];
+    assert.deepEqual([row.nameMatch, row.needsReason, row.idName, row.resolvedName], ['mismatch', true, 'Adaeze Okafor', 'JOHN DOE']);
+
+    const approveUrl = `/api/admin/shops/${shop.id}/payout-account/approve`;
+    const refused = await request(app).post(approveUrl).set('Cookie', await admin()).send({});
+    assert.equal(refused.status, 400);
+    assert.match(refused.body.error.fields.reason, /Type why/);
+    assert.equal((await request(app).post(approveUrl).set('Cookie', await admin()).send({ reason: 'ok' })).status, 400, 'too short');
+    assert.equal((await Shop.findById(shop._id)).payout.review.status, 'name_mismatch');
+
+    const ok = await request(app).post(approveUrl).set('Cookie', await admin()).send({ reason: 'Married name; checked her marriage certificate' });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.account.review, 'verified');
+    const log = await AdminAction.findOne({ action: 'payout_account_approved' });
+    assert.equal(log.reason, 'Married name; checked her marriage certificate');
+    assert.equal(log.details.nameMatch, 'mismatch');
+
+    await request(app).post(`/api/admin/payouts/runs/${run.id}/reject`).set('Cookie', await admin()).send({ reason: 'Account approved now' });
+    const next = await createPayoutRun({ ...deps, now: DAY2 });
+    assert.equal(next.payoutCount, 1, 'paid once approved');
+  });
+
+  test('a partial name match is held like a mismatch; a changed account resets approval and is checked again', async () => {
+    const { shop, number, cookie } = await seller('part', { bankCode: null, bankName: 'ADAEZE NWOSU' });
+    const put = async (accountNumber) => request(app).put('/api/seller/payout-account').set('Cookie', await cookie()).send({ bankCode: '044', accountNumber, accountName: 'Adaeze Okafor' });
+    const first = await put(number);
+    assert.equal(first.body.account.review, 'name_mismatch');
+    assert.equal((await Shop.findById(shop._id)).payout.review.nameMatch, 'partial');
+
+    await Shop.updateOne({ _id: shop._id }, { 'payout.review.status': 'verified' });
+    flw.accountNames.set('0222222222', 'OKAFOR ADAEZE');
+    const changed = await put('0222222222');
+    assert.deepEqual([changed.body.account.review, changed.body.account.nameMatches], ['changed', true]);
+    const s = await Shop.findById(shop._id);
+    assert.deepEqual([s.payout.review.nameMatch, s.payout.review.approvedAt], ['match', undefined], 'approval reset, name checked again');
+    // A matching name is approved without a reason.
+    const ok = await request(app).post(`/api/admin/shops/${shop.id}/payout-account/approve`).set('Cookie', await admin()).send({});
+    assert.equal(ok.status, 200);
+  });
+
+  test('payouts only ever go to an approved account', async () => {
+    for (const [slug, review] of [['chg', 'changed'], ['nm', 'name_mismatch']]) {
+      const { shop } = await seller(slug, { review });
+      await releasedOrder(shop, 200_000);
+    }
+    const { shop: okShop } = await seller('fine', { review: 'verified', legalName: 'Bola Ade', bankName: 'BOLA ADE' });
+    await releasedOrder(okShop, 200_000);
+    const run = await createPayoutRun({ ...deps, now: DAY1 });
+    assert.deepEqual((await Payout.find()).map((p) => String(p.shop)), [String(okShop._id)]);
+    // Reviewed again after the run was made: cancelled, not sent.
+    await Shop.updateOne({ _id: okShop._id }, { 'payout.review.status': 'name_mismatch' });
+    await approve(run);
+    assert.equal(flw.transferRequests.length, 0);
+    assert.equal((await onlyPayout()).status, 'cancelled');
   });
 
   test('new applications are bank only and can pick a bank from the list', async () => {

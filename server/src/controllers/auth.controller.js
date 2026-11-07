@@ -3,6 +3,7 @@ import { HttpError } from '../utils/HttpError.js';
 import { DUMMY_HASH, hashPassword, verifyPassword } from '../utils/password.js';
 import { SESSION_COOKIE, sessionCookieOptions, signSession } from '../utils/token.js';
 import { publicUser } from '../utils/publicUser.js';
+import { sendVerificationEmail, verifyEmailToken } from '../services/emailVerification.js';
 
 const EMAIL_TAKEN = 'An account with this email already exists. Try signing in instead.';
 
@@ -69,4 +70,16 @@ export async function updateMe(req, res) {
   if (phone !== undefined) req.user.phone = phone || undefined;
   await req.user.save();
   res.json({ user: publicUser(req.user) });
+}
+
+// Sends (or sends again) the email verification link to the signed-in user.
+export async function sendVerification(req, res) {
+  const result = await sendVerificationEmail(req.user, req.app.locals.mailer);
+  res.json({ ...result, email: req.user.email });
+}
+
+// Opens a verification link. Works without being signed in.
+export async function verifyEmail(req, res) {
+  const user = await verifyEmailToken(req.body.token);
+  res.json({ verified: true, email: user.email });
 }

@@ -6,6 +6,7 @@ import HomePage from '../features/home/HomePage.jsx';
 import NotFoundPage from '../features/home/NotFoundPage.jsx';
 import LoginPage from '../features/auth/LoginPage.jsx';
 import RegisterPage from '../features/auth/RegisterPage.jsx';
+import VerifyEmailPage from '../features/auth/VerifyEmailPage.jsx';
 import AccountOverview from '../features/buyer/AccountOverview.jsx';
 import ProfilePage from '../features/buyer/ProfilePage.jsx';
 import SellerDashboard from '../features/seller/SellerDashboard.jsx';
@@ -69,6 +70,7 @@ export default function AppRoutes() {
         </Route>
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
+        <Route path="verify-email" element={<VerifyEmailPage />} />
 
         {/* Buyer area: any signed-in user */}
         <Route element={<RequireAuth />}>

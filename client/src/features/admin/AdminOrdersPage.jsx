@@ -7,6 +7,7 @@ import { formatDate, formatDateTime, formatMoney, formatUsd } from '../../utils/
 import OrderRefunds from './OrderRefunds.jsx';
 import styles from './Admin.module.css';
 import { escrowText, flagText, flagsOf, isPaid, NO_PAYMENT, personText, totalText } from './orderDisplay.js';
+import { plural } from '../../utils/plural.js';
 
 // Orders that need an admin (refund needed, payment mismatch), then every
 // order with filters, and one order's history and ledger.
@@ -320,6 +321,15 @@ function OrderDetail({ id }) {
           <>
             <dt>Flutterwave transaction</dt>
             <dd>{payment.flwTransactionId}</dd>
+          </>
+        )}
+        {order.escrow?.newSellerHoldDays > 0 && (
+          <>
+            <dt>New seller hold</dt>
+            <dd>
+              {plural(order.escrow.newSellerHoldDays, 'extra day')} before the automatic release
+              {order.escrow.autoReleaseAt && order.escrow.status === 'held' ? ` (releases ${new Date(order.escrow.autoReleaseAt).toLocaleDateString()})` : ''}
+            </dd>
           </>
         )}
         {order.trackingNote && (

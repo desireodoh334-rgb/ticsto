@@ -17,14 +17,31 @@ import { reviewRoutes } from './routes/review.routes.js';
 import { listingReportRoutes } from './routes/listingReport.routes.js';
 import { blogRoutes } from './blog/routes.js';
 import { flutterwaveClient } from './services/flutterwave.js';
+import { createMailer } from './services/mailer/index.js';
+import { createSms } from './services/sms/index.js';
 import { loadUser } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 
-export function createApp({ authRateLimit, applyRateLimit, checkoutRateLimit, imageStore = cloudinaryStore, flutterwave = flutterwaveClient, payoutsEnabled = env.payoutsEnabled } = {}) {
+export function createApp({
+  authRateLimit,
+  applyRateLimit,
+  checkoutRateLimit,
+  verifyEmailRateLimit,
+  phoneCodeRateLimit,
+  imageStore = cloudinaryStore,
+  flutterwave = flutterwaveClient,
+  payoutsEnabled = env.payoutsEnabled,
+  mailer = createMailer(),
+  sms = createSms(),
+  phoneVerification = env.phoneVerification,
+} = {}) {
   const app = express();
   app.locals.imageStore = imageStore;
   app.locals.flutterwave = flutterwave;
   app.locals.payoutsEnabled = payoutsEnabled; // seller payouts (step 8): nothing is sent unless true
+  app.locals.mailer = mailer; // services/mailer
+  app.locals.sms = sms; // services/sms
+  app.locals.phoneVerification = phoneVerification; // PHONE_VERIFICATION=on: SMS code needed before a shop goes live
 
   app.disable('x-powered-by');
   // credentials: the browser sends the session cookie to the API.
@@ -34,8 +51,8 @@ export function createApp({ authRateLimit, applyRateLimit, checkoutRateLimit, im
   app.use(loadUser);
 
   app.use('/api/health', healthRoutes);
-  app.use('/api/auth', authRoutes({ rateLimitPerWindow: authRateLimit }));
-  app.use('/api/shops', shopRoutes({ applyRateLimit }));
+  app.use('/api/auth', authRoutes({ rateLimitPerWindow: authRateLimit, verifyEmailRateLimit }));
+  app.use('/api/shops', shopRoutes({ applyRateLimit, phoneCodeRateLimit }));
   app.use('/api/products', productRoutes);
   app.use('/api/seller/products', sellerProductRoutes);
   app.use('/api/seller/orders', sellerOrderRoutes);

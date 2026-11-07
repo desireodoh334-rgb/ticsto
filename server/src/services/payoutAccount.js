@@ -1,29 +1,23 @@
+import { inTransaction } from '../config/transactions.js';
 import { Shop, ShopVerification } from '../models/index.js';
+import { logAdminAction } from './adminLog.js';
 import { decryptString, encryptString } from '../utils/encryption.js';
 import { HttpError } from '../utils/HttpError.js';
+import { matchNames } from '../utils/nameMatch.js';
 import { findBank } from './banks.js';
 import { payoutAccountHash } from './referrals.js';
 
 // A seller's payout account (decisions 8.2, 8.3, 8.6): a bank from
-// Flutterwave's list, a name check before the first payout, and a hold after
-// any change until an admin approves it.
-
-const words = (name) =>
-  String(name ?? '')
-    .toUpperCase()
-    .replace(/[^A-Z\s]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length >= 2);
-
-// Banks often hold names in a different order or with middle names
-// ("OKAFOR ADAEZE CHIOMA" for "Adaeze Okafor"). A match needs two shared
-// words, or every word of a one-word name.
-export function namesMatch(a, b) {
-  const x = new Set(words(a));
-  const y = words(b);
-  const shared = y.filter((w) => x.has(w)).length;
-  return shared >= 2 || (shared >= 1 && (x.size === 1 || y.length === 1));
-}
+// Flutterwave's list, a name check, and a hold after any change until an
+// admin approves it. Payouts only ever go to an account whose review status
+// is "verified" (services/payouts.js checks it when the run is made and again
+// just before sending).
+//
+// Name check: the name the bank has for the account is compared with the
+// legal name on the seller's verified ID (utils/nameMatch.js) when the account
+// is saved, and again before the first payout if the bank couldn't be reached.
+// The result (match / partial / mismatch) is kept on the account. Only admins
+// see either name; the seller is only told that it doesn't match.
 
 // Seller sets or changes their payout account. Returns the updated shop.
 export async function setPayoutAccount(shop, { bankCode, accountNumber, accountName }, flutterwave) {
@@ -44,7 +38,7 @@ export async function setPayoutAccount(shop, { bankCode, accountNumber, accountN
   verification.payoutAccountHash = payoutAccountHash(accountNumber);
   await verification.save();
 
-  return Shop.findByIdAndUpdate(
+  const saved = await Shop.findByIdAndUpdate(
     shop._id,
     {
       $set: {
@@ -58,12 +52,20 @@ export async function setPayoutAccount(shop, { bankCode, accountNumber, accountN
     },
     { returnDocument: 'after' }
   );
+  if (keepReview) return saved;
+  // A new or changed account: check the name again (approval was reset above).
+  await checkAccountName(saved, flutterwave);
+  return Shop.findById(shop._id);
 }
 
-// Checks the account holder's name with Flutterwave before the first payout.
-// Returns the new review status: 'verified', 'name_mismatch', or null when the
-// check couldn't be done (try again next run).
-export async function checkAccountName(shop, flutterwave) {
+// Asks the bank (through Flutterwave) for the account holder's name and
+// compares it with the ID name. Stores the result on the account and returns
+// the review status: a new account that matches stays "unverified" and is
+// confirmed before the first payout; partial or mismatch holds it as
+// "name_mismatch" for an admin; a changed account stays "changed" until an
+// admin approves it. Returns null when the bank couldn't be reached (checked
+// again at the next payout run).
+export async function checkAccountName(shop, flutterwave, { beforePayout = false } = {}) {
   const verification = await ShopVerification.findOne({ shop: shop._id });
   if (!verification || !shop.payout?.bankCode) return null;
   let resolved;
@@ -73,21 +75,43 @@ export async function checkAccountName(shop, flutterwave) {
     console.warn(`[payouts] Couldn't check the account name for shop ${shop.id}: ${err.message}`);
     return null;
   }
-  const status = namesMatch(verification.legalName, resolved.accountName) ? 'verified' : 'name_mismatch';
+  const nameMatch = matchNames(verification.legalName, resolved.accountName);
+  const current = shop.payout.review?.status ?? 'unverified';
+  let status = current;
+  if (current === 'unverified') status = nameMatch === 'match' ? (beforePayout ? 'verified' : 'unverified') : 'name_mismatch';
   await Shop.updateOne(
-    { _id: shop._id, 'payout.bankCode': shop.payout.bankCode, 'payout.review.status': 'unverified' },
-    { $set: { 'payout.review.status': status, 'payout.review.resolvedName': resolved.accountName, 'payout.review.checkedAt': new Date() } }
+    { _id: shop._id, 'payout.bankCode': shop.payout.bankCode, 'payout.accountLast4': shop.payout.accountLast4, 'payout.review.status': current },
+    { $set: { 'payout.review.status': status, 'payout.review.nameMatch': nameMatch, 'payout.review.resolvedName': resolved.accountName, 'payout.review.checkedAt': new Date() } }
   );
   return status;
 }
 
+// What an admin must give to approve an account: a typed reason when the
+// names don't fully match.
+export const approvalNeedsReason = (shop) => ['partial', 'mismatch'].includes(shop.payout?.review?.nameMatch) || shop.payout?.review?.status === 'name_mismatch';
+
 // An admin approves a held payout account (name mismatch or account change).
-export async function approvePayoutAccount(shopId, adminId) {
-  const shop = await Shop.findOneAndUpdate(
-    { _id: shopId, 'payout.bankCode': { $exists: true }, 'payout.review.status': { $in: ['name_mismatch', 'changed', 'unverified'] } },
-    { $set: { 'payout.review.status': 'verified', 'payout.review.approvedBy': adminId, 'payout.review.approvedAt': new Date() } },
-    { returnDocument: 'after' }
-  );
-  if (!shop) throw new HttpError(409, 'This payout account has nothing waiting for approval.');
-  return shop;
+// A partial or mismatched name needs a typed reason; the approval is written
+// to the admin action log with it.
+export async function approvePayoutAccount(shopId, admin, { reason } = {}) {
+  const current = await Shop.findOne({ _id: shopId, 'payout.bankCode': { $exists: true }, 'payout.review.status': { $in: ['name_mismatch', 'changed', 'unverified'] } });
+  if (!current) throw new HttpError(409, 'This payout account has nothing waiting for approval.');
+  const needsReason = approvalNeedsReason(current);
+  if (needsReason && !(reason && reason.trim().length >= 5)) {
+    throw new HttpError(400, 'Please check the highlighted fields.', { reason: 'The account name doesn’t match the seller’s ID. Type why you are approving it anyway (at least 5 characters).' });
+  }
+  const review = current.payout.review;
+  return inTransaction(async () => {
+    const shop = await Shop.findOneAndUpdate(
+      { _id: shopId, 'payout.review.status': review.status, 'payout.accountLast4': current.payout.accountLast4 },
+      { $set: { 'payout.review.status': 'verified', 'payout.review.approvedBy': admin._id ?? admin, 'payout.review.approvedAt': new Date() } },
+      { returnDocument: 'after' }
+    );
+    if (!shop) throw new HttpError(409, 'This payout account changed meanwhile. Please reload and try again.');
+    await logAdminAction(admin, 'payout_account_approved', 'shop', shop._id, {
+      ...(reason?.trim() && { reason: reason.trim() }),
+      details: { nameMatch: review.nameMatch ?? null, previousStatus: review.status, accountLast4: shop.payout.accountLast4 },
+    });
+    return shop;
+  });
 }

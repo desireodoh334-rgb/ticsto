@@ -79,7 +79,7 @@ export default function ApplicationForm({ meta, shop, onSubmitted }) {
       <fieldset className={styles.fieldset}>
         <legend>About you</legend>
         <Field label="Full name" hint="Exactly as it appears on your government ID." autoComplete="name" required {...bind('legalName')} />
-        <Field label="Phone" type="tel" autoComplete="tel" hint="Include your country code, e.g. +234." required {...bind('phone')} />
+        <Field label="Phone" type="tel" autoComplete="tel" hint="Nigerian number: +234 or 0 followed by 10 digits, e.g. 0803 123 4567." required {...bind('phone')} />
       </fieldset>
 
       <fieldset className={styles.fieldset}>

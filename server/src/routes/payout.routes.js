@@ -15,7 +15,7 @@ import {
 } from '../controllers/payout.controller.js';
 import { requireApprovedOrSuspendedShop, requireApprovedShop, requireAuth, requireRole } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
-import { payoutAccountSchema, rejectRunSchema, resolveSchema } from '../validators/payout.schemas.js';
+import { approveAccountSchema, payoutAccountSchema, rejectRunSchema, resolveSchema } from '../validators/payout.schemas.js';
 
 export function payoutRoutes() {
   const router = Router();
@@ -36,7 +36,7 @@ export function payoutRoutes() {
   router.post('/admin/payouts/runs/:id/reject', admin, validateBody(rejectRunSchema), rejectRun);
   router.post('/admin/payouts/:id/retry', admin, retry);
   router.post('/admin/payouts/:id/resolve', admin, validateBody(resolveSchema), resolveUnknown);
-  router.post('/admin/shops/:id/payout-account/approve', admin, approveAccount);
+  router.post('/admin/shops/:id/payout-account/approve', admin, validateBody(approveAccountSchema), approveAccount);
 
   return router;
 }

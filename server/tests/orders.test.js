@@ -32,7 +32,8 @@ const login = async (email) => sessionCookie(await request(app).post('/api/auth/
 
 async function makeShop(slug, shippingFeeUsdCents) {
   const owner = await makeUser(`${slug}@example.com`, 'seller');
-  return Shop.create({ owner: owner.id, name: `${slug} store`, slug, country: 'NG', status: 'approved', shippingFeeUsdCents });
+  // Established shops: these tests cover the normal escrow timer (the new-seller hold has its own tests).
+  return Shop.create({ owner: owner.id, name: `${slug} store`, slug, country: 'NG', status: 'approved', shippingFeeUsdCents, newSellerHoldWaived: { at: new Date(), reason: 'Established shop (test setup)' } });
 }
 async function makeProduct(shop, title, price) {
   const cat = await Category.findOne({ slug: 'fashion' });

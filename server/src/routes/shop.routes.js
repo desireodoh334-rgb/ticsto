@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { getMeta, getMyShop, getPublicShopBySlug, submitApplication, updateShipping } from '../controllers/shop.controller.js';
+import { getMeta, getMyShop, getPublicShopBySlug, sendMyPhoneCode, submitApplication, updateShipping, verifyMyPhone } from '../controllers/shop.controller.js';
 import { requireApprovedShop, requireAuth, requireRole } from '../middleware/auth.js';
 import { uploadFiles } from '../middleware/upload.js';
 import { validateBody } from '../middleware/validate.js';
 import { Shop } from '../models/index.js';
-import { applicationSchema, shippingSchema } from '../validators/shop.schemas.js';
+import { applicationSchema, phoneCodeSchema, shippingSchema } from '../validators/shop.schemas.js';
 
 // A first application must include the ID photo; a resubmission may keep the old one.
 async function missingIdPhoto(req) {
@@ -14,7 +14,7 @@ async function missingIdPhoto(req) {
   return resubmitting ? {} : { governmentId: 'Upload a photo of your government ID.' };
 }
 
-export function shopRoutes({ applyRateLimit = 10 } = {}) {
+export function shopRoutes({ applyRateLimit = 10, phoneCodeRateLimit = 5 } = {}) {
   const router = Router();
 
   const applyLimiter = rateLimit({
@@ -39,6 +39,17 @@ export function shopRoutes({ applyRateLimit = 10 } = {}) {
     validateBody(applicationSchema, missingIdPhoto),
     submitApplication
   );
+  // SMS codes: a few per account per hour (PHONE_VERIFICATION=on only).
+  const codeLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: phoneCodeRateLimit,
+    keyGenerator: (req) => `user:${req.user.id}`,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: (_req, res) => res.status(429).json({ error: { message: 'We’ve sent several codes already. Please try again in an hour.' } }),
+  });
+  router.post('/mine/phone/send-code', requireAuth, codeLimiter, sendMyPhoneCode);
+  router.post('/mine/phone/verify', requireAuth, validateBody(phoneCodeSchema), verifyMyPhone);
   router.patch('/mine/shipping', requireRole('seller'), requireApprovedShop, validateBody(shippingSchema), updateShipping);
   router.get('/:slug', getPublicShopBySlug);
 

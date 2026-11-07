@@ -21,6 +21,16 @@ const shopVerificationSchema = new mongoose.Schema(
     shop: { type: mongoose.Schema.Types.ObjectId, ref: 'Shop', required: true, unique: true },
     legalName: { type: String, required: true, trim: true, maxlength: 120 },
     phone: { type: String, required: true, trim: true },
+    // SMS code check (services/phoneVerification.js), only required when
+    // PHONE_VERIFICATION=on. A new number starts unverified.
+    phoneVerified: { type: Boolean, default: false },
+    phoneVerifiedAt: Date,
+    phoneCode: {
+      hash: { type: String, select: false },
+      expiresAt: Date,
+      attempts: { type: Number, default: 0 },
+      sentAt: Date,
+    },
     address: { type: addressSchema, required: true },
     documents: [documentSchema],
     // Full payout account number, AES-256-GCM encrypted (utils/encryption.js).

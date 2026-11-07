@@ -74,6 +74,12 @@ function OrderCard({ order, onChange }) {
         </h2>
         <span className={styles.note}>Paid {formatDate(order.paidAt)}</span>
       </div>
+      {order.newSellerHoldDays > 0 && ['shipped', 'delivered'].includes(order.status) && (
+        <p className={styles.note}>
+          Your first orders are held a little longer. This helps protect buyers.
+          {order.status === 'shipped' && order.escrow.autoReleaseAt && ` Release date: ${formatDate(order.escrow.autoReleaseAt)}.`}
+        </p>
+      )}
       {order.refundHold && (
         <Alert variant="warning" title="Don’t ship this order.">
           <p>The item sold out before the payment arrived, so TICSTO is refunding the buyer.</p>

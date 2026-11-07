@@ -50,3 +50,7 @@ export const loginSchema = z.object({
 export const updateMeSchema = z
   .object({ name: name.optional(), country: country.optional(), phone })
   .refine((data) => Object.keys(data).length > 0, 'Nothing to update.');
+
+export const verifyEmailSchema = z.object({
+  token: z.string({ error: 'This link is incomplete. Open the link from the email again.' }).trim().min(20, 'This link is incomplete. Open the link from the email again.').max(200),
+});

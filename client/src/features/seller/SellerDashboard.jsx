@@ -6,6 +6,8 @@ import { api, errorText } from '../../api/client.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import ApplicationForm from './ApplicationForm.jsx';
 import ShippingForm from './ShippingForm.jsx';
+import PhoneVerification from './PhoneVerification.jsx';
+import VerifyEmailNotice from './VerifyEmailNotice.jsx';
 import styles from './Seller.module.css';
 import { formatMoney } from '../../utils/money.js';
 
@@ -48,6 +50,17 @@ export default function SellerDashboard() {
     );
   }
 
+  // Applying needs a confirmed email address.
+  if ((!shop || editing) && !user.emailVerified) {
+    return (
+      <>
+        {title}
+        <h1>{shop ? 'Update your application' : 'Sell on TICSTO'}</h1>
+        <VerifyEmailNotice email={user.email} />
+      </>
+    );
+  }
+
   if (!shop || editing) {
     return (
       <>
@@ -82,6 +95,12 @@ export default function SellerDashboard() {
 
         {shop.status === 'pending' && (
           <p>Thanks! We received your application on {formatDate(shop.submittedAt)}. We’ll review it and update this page.</p>
+        )}
+        {shop.status === 'pending' && shop.phoneVerificationRequired && !shop.application.phoneVerified && (
+          <PhoneVerification
+            phone={shop.application.phone}
+            onVerified={() => setState((s) => ({ ...s, shop: { ...s.shop, application: { ...s.shop.application, phoneVerified: true } } }))}
+          />
         )}
 
         {shop.status === 'rejected' && (

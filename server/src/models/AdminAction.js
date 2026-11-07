@@ -17,6 +17,7 @@ export const ADMIN_ACTIONS = [
   'payout_retried',
   'payout_settled',
   'payout_account_approved',
+  'new_seller_hold_waived',
   'dispute_decided',
   'refund_sent',
   'refund_recorded',

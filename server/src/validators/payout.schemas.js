@@ -19,3 +19,9 @@ export const resolveSchema = z.object({
   outcome: z.enum(['paid', 'failed'], { error: 'Choose what the Flutterwave dashboard shows.' }),
   note: z.string({ error: 'Add a note (what you checked).' }).trim().min(3, 'Add a note (what you checked).').max(1000),
 });
+
+// Approving a held payout account: a reason is required when the names don't
+// fully match (checked in services/payoutAccount.js).
+export const approveAccountSchema = z.object({
+  reason: z.string().trim().max(1000, 'Reason must be 1000 characters or fewer.').optional(),
+});

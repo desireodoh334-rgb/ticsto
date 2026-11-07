@@ -363,6 +363,16 @@ Routes are in `client/src/routes/AppRoutes.jsx` (React Router). Areas and their 
 
 Pages not built yet show a `PageShell` saying which roadmap step builds them.
 
+## Seller trust checks
+
+**Payout name match** (`server/src/utils/nameMatch.js`). When a seller saves a payout account, the name the bank has for it (through Flutterwave) is compared with the legal name on their verified ID: case, accents, punctuation, word order and titles are ignored, extra or missing middle names are fine, and one initial may stand for a name. Two or more parts agreeing is a **match**, one is **partial**, none is a **mismatch**; the result is stored on the account. A new account that matches is approved before the first payout, as before; partial or mismatch holds it. Changing the account resets approval and runs the check again. In **Payouts → Payout accounts to review**, admins see a badge, the bank name and the ID name; partial and mismatch can only be approved with a typed reason, saved in the admin action log. The seller only ever sees "The account name doesn't match your verified ID. Use an account in your own name." Payouts only go to approved accounts (checked when the run is made and again just before sending).
+
+**Email verification** (`services/emailVerification.js`, `services/mailer`). A seller confirms their email before they can apply, and a shop can't be approved until its owner has. The seller page sends the link (`POST /api/auth/verify-email/send`, 3 per hour per account); it's signed with the server key, works once and expires in 24 hours (`/verify-email?token=…`, `POST /api/auth/verify-email`). With `MAIL_PROVIDER=console` the email, link included, is printed in the server terminal. Admins and the owners of existing shops are marked verified by a one-time migration that runs when the server starts (recorded in the `migrations` collection, so it never repeats). Buyers see no change. The same mailer will send forgot-password emails later.
+
+**Phone numbers.** The application takes a Nigerian number (+234 or 0 followed by 10 digits) and saves it as `+234XXXXXXXXXX`. With `PHONE_VERIFICATION=off` (the default) it is marked "not verified" and blocks nothing. With `on`, the seller page asks for a 6-digit SMS code (valid 10 minutes, 5 tries, 5 codes per hour) and the shop can't be approved until it's entered. The admin shop page shows email verified and phone verified.
+
+**New-seller hold.** When a shop with fewer than `NEW_SELLER_ORDER_COUNT` (3) completed orders marks an order shipped, `NEW_SELLER_EXTRA_ESCROW_DAYS` (7) are added to that order's automatic release, and the days are stored on the order, so later config changes don't alter it. The buyer confirming delivery (then the 48-hour window) and disputes work as before. The seller sees "Your first orders are held a little longer. This helps protect buyers." with the release date; admin order details show "New seller hold". On the admin shop page the hold can be waived for one shop with a reason (logged); orders already shipped with the hold, not yet delivered, drop the extra days.
+
 ## Business rules (config)
 
 Set in `server/.env`, with defaults in `server/src/config/business.js`:
@@ -373,6 +383,10 @@ Set in `server/.env`, with defaults in `server/src/config/business.js`:
 | `ESCROW_DAYS` | `14` | Days after "shipped" before escrow auto-releases to the seller. |
 | `CONFIRMATION_DISPUTE_HOURS` | `48` | Hours after the buyer confirms delivery during which they can still report a problem; the seller is paid when it ends. |
 | `PROCESSOR_FEE_PAYER` | `platform` | Who pays the Flutterwave fee: `platform`, `seller` or `buyer`. |
+| `NEW_SELLER_ORDER_COUNT` | `3` | New-seller hold: applies while a shop has fewer completed orders than this. |
+| `NEW_SELLER_EXTRA_ESCROW_DAYS` | `7` | New-seller hold: days added to the automatic release, stored on each order at shipping. |
+| `MAIL_PROVIDER` | `console` | Email: `console` prints messages in the server terminal; `resend`, `brevo`, `smtp` are accepted but not connected yet. `MAIL_FROM` sets the sender. |
+| `PHONE_VERIFICATION` | `off` | `on` requires the seller's SMS code before their shop can be approved. `SMS_PROVIDER` (default `console`) sends it. |
 
 Key decisions:
 
