@@ -1,4 +1,5 @@
 import { Dispute, LedgerEntry, ListingReport, Order, PayoutRun, Product, Shop, User } from '../models/index.js';
+import { lastEscrowCheck } from '../jobs/reconciliation.js';
 
 // The admin dashboard (step 10). Everything is computed from existing data
 // with aggregation pipelines; nothing is stored. Money is in NGN minor units
@@ -203,6 +204,11 @@ export async function adminDashboard(range, now = new Date()) {
     // The ledger's escrow balance should equal the order-based figure. A
     // difference means an escrow movement is missing from the ledger: run
     // `npm run check:escrow` in server/ to see which orders.
-    checks: { escrowLedgerMinor: ledger.escrowLedger, escrowDifferenceMinor: ledger.escrowLedger - escrow.now },
+    // The daily reconciliation also counts orders that don't match one by one.
+    checks: {
+      escrowLedgerMinor: ledger.escrowLedger,
+      escrowDifferenceMinor: ledger.escrowLedger - escrow.now,
+      escrowMismatchedOrders: lastEscrowCheck()?.mismatches.length ?? 0,
+    },
   };
 }

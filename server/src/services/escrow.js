@@ -1,4 +1,5 @@
 import { business } from '../config/business.js';
+import { inTransaction } from '../config/transactions.js';
 import { Dispute, Order } from '../models/index.js';
 import { HttpError } from '../utils/HttpError.js';
 import { recordRelease } from './ledger.js';
@@ -47,30 +48,34 @@ export async function markShipped(orderId, shopId, { note } = {}, by) {
 
 // Releases one order's escrow if it is still held and due. A delivered order
 // is released as "buyer_confirmed", a shipped one as "auto".
+// The order update, the ledger entry and the referral credit are saved in one
+// transaction; a job re-run finds the escrow no longer held and does nothing.
 async function release(order, now) {
   const reason = order.status === 'delivered' ? 'buyer_confirmed' : 'auto';
-  const released = await Order.findOneAndUpdate(
-    { _id: order._id, status: order.status, 'escrow.status': 'held', 'escrow.autoReleaseAt': { $lte: now } },
-    {
-      $set: { status: 'completed', completedAt: now, 'escrow.status': 'released', 'escrow.releasedAt': now, 'escrow.releaseReason': reason },
-      $push: {
-        statusHistory: {
-          status: 'completed',
-          at: now,
-          note:
-            reason === 'auto'
-              ? `Released automatically ${plural(business.escrowDays, 'day')} after shipping`
-              : `Released ${plural(business.confirmationDisputeHours, 'hour')} after the buyer confirmed delivery`,
+  return inTransaction(async () => {
+    const released = await Order.findOneAndUpdate(
+      { _id: order._id, status: order.status, 'escrow.status': 'held', 'escrow.autoReleaseAt': { $lte: now } },
+      {
+        $set: { status: 'completed', completedAt: now, 'escrow.status': 'released', 'escrow.releasedAt': now, 'escrow.releaseReason': reason },
+        $push: {
+          statusHistory: {
+            status: 'completed',
+            at: now,
+            note:
+              reason === 'auto'
+                ? `Released automatically ${plural(business.escrowDays, 'day')} after shipping`
+                : `Released ${plural(business.confirmationDisputeHours, 'hour')} after the buyer confirmed delivery`,
+          },
         },
       },
-    },
-    { returnDocument: 'after' }
-  );
-  if (released) {
-    await recordRelease(released, { reason });
-    await creditReferral(released);
-  }
-  return released;
+      { returnDocument: 'after' }
+    );
+    if (released) {
+      await recordRelease(released, { reason });
+      await creditReferral(released);
+    }
+    return released;
+  });
 }
 
 // The buyer confirms they received the order. The payment is released to the

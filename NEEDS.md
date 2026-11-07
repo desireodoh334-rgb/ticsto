@@ -10,7 +10,7 @@ Status: ⏳ waiting on you · ✅ done · 💤 not needed yet
 
 | # | Item | Variable | Where | Status |
 |---|---|---|---|---|
-| 2.1 | MongoDB database (local install, or a free MongoDB Atlas cluster). Needed to run the app yourself; the automated tests use a temporary database. | `MONGO_URI` | `server/.env` | ⏳ |
+| 2.1 | MongoDB database (a free MongoDB Atlas cluster, or a local install). Needed to run the app yourself; the automated tests use a temporary database. Money movements use database transactions, which every Atlas cluster supports; a local `mongod` needs to run as a replica set (see the README), otherwise transactions are off in development and production refuses to start. | `MONGO_URI` | `server/.env` | ⏳ |
 | 2.2 | A long random string for signing logins. Generate it on your machine: `node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"`. The server refuses to start without it. | `JWT_SECRET` | `server/.env` | ⏳ |
 | 2.6 | The first admin account. After 2.1 and 2.2, run `npm run create-admin` in `server/` and type the password in your terminal (it is hidden and never saved to a file). Optional: set a default email. | `ADMIN_EMAIL` (optional) | `server/.env` | ⏳ |
 | 3.5 | A key that encrypts seller ID documents and payout account numbers. Generate it on your machine: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. **Back it up** (e.g. in a password manager): if it's lost, stored documents can't be read. The server refuses to start without it. | `DATA_ENCRYPTION_KEY` | `server/.env` | ⏳ |

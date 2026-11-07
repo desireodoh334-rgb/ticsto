@@ -5,6 +5,7 @@ import Field from '../../components/form/Field.jsx';
 import { api, errorText } from '../../api/client.js';
 import { formatDate, formatMoney, majorToMinor } from '../../utils/money.js';
 import styles from './Admin.module.css';
+import { newRequestId } from '../../utils/requestId.js';
 
 const FLAG_LABELS = { refund_needed: 'Sold out before payment', payment_mismatch: 'Payment didn’t match the order', duplicate_payment: 'Paid twice' };
 
@@ -17,13 +18,14 @@ function RefundForm({ order, flag, onDone }) {
   const [reason, setReason] = useState('');
   const [warning, setWarning] = useState('');
   const [state, setState] = useState({});
+  const [requestId] = useState(newRequestId);
   async function submit(e, confirmNegative = false) {
     e?.preventDefault();
     const amountMinor = fixedFull ? undefined : majorToMinor(amount);
     if (!fixedFull && amountMinor == null) return setState({ fields: { amountMinor: 'Enter an amount in naira, e.g. 5000 or 5,000.50.' } });
     setState({ busy: true });
     try {
-      await api(`/admin/orders/${order.id}/refund`, { method: 'POST', body: { reason, ...(flag && { flagId: flag.id }), ...(amountMinor != null && { amountMinor }), ...(confirmNegative && { confirmNegative: true }) } });
+      await api(`/admin/orders/${order.id}/refund`, { method: 'POST', body: { reason, requestId, ...(flag && { flagId: flag.id }), ...(amountMinor != null && { amountMinor }), ...(confirmNegative && { confirmNegative: true }) } });
       setWarning('');
       setState({});
       onDone();

@@ -122,7 +122,7 @@ describe('figures', () => {
     // released order was held then (paid 28 Oct, released 3 Nov); the refund had left on 22 Oct.
     assert.equal(d.money.escrow.previousMinor, 2_325_000);
     assert.equal(d.money.escrow.changePct, 102.2);
-    assert.deepEqual(d.checks, { escrowLedgerMinor: 7_025_000, escrowDifferenceMinor: 2_325_000 });
+    assert.deepEqual(d.checks, { escrowLedgerMinor: 7_025_000, escrowDifferenceMinor: 2_325_000, escrowMismatchedOrders: 0 });
 
     // The reconciliation names the released order and repairs its missing release entry.
     const { escrowMismatches, fixEscrowMismatches } = await import('../src/services/escrowCheck.js');
@@ -200,7 +200,7 @@ describe('the endpoint', () => {
       assert.equal(res.body.range, range === 'bogus' ? '7d' : range);
       assert.equal(res.body.salesByDay.length, { today: 1, '7d': 7, '30d': 30, bogus: 7 }[range]);
       for (const k of ['sales', 'commission', 'escrow', 'paidOut']) assert.deepEqual(res.body.money[k], { valueMinor: 0, previousMinor: 0, changePct: 0 });
-      assert.deepEqual(res.body.checks, { escrowLedgerMinor: 0, escrowDifferenceMinor: 0 });
+      assert.deepEqual(res.body.checks, { escrowLedgerMinor: 0, escrowDifferenceMinor: 0, escrowMismatchedOrders: 0 });
       assert.equal(res.body.orders.total, 0);
       assert.deepEqual(res.body.topShops, []);
       assert.deepEqual(res.body.needsYou, { shops: 0, products: 0, disputes: 0, reports: 0, payoutAccounts: 0, payoutRuns: 0 });

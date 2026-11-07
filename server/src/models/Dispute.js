@@ -64,6 +64,7 @@ const disputeSchema = new mongoose.Schema(
       resolvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
       reason: String,
       at: Date,
+      requestId: String, // the admin page's submit, so a repeat returns this decision
     },
   },
   { timestamps: true }

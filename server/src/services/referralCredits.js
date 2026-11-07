@@ -1,3 +1,4 @@
+import { inTransaction } from '../config/transactions.js';
 import { Referral, ReferralCredit, Shop } from '../models/index.js';
 import { recordReferralCredit, recordReferralReversal, recordTransaction } from './ledger.js';
 import { commissionCents } from './pricing.js';
@@ -31,6 +32,9 @@ export async function creditReferral(order) {
   if (!shop?.reviewedAt || completedAt > referralEndsAt(shop.reviewedAt)) return null;
   const amountMinor = creditFor(order);
   if (amountMinor <= 0) return null;
+  // Checked first: inside a transaction a duplicate-key error would abort it.
+  const existing = await ReferralCredit.findOne({ order: order._id });
+  if (existing) return existing;
   let credit;
   try {
     credit = await ReferralCredit.create({
@@ -51,7 +55,12 @@ export async function creditReferral(order) {
   return credit;
 }
 
-async function reduce(credit, delta, key) {
+// Each reduction and its ledger entry are saved together.
+function reduce(credit, delta, key) {
+  return inTransaction(() => reduceNow(credit, delta, key));
+}
+
+async function reduceNow(credit, delta, key) {
   // Paid, or promised to a payout already: the referrer owes it back.
   const alreadyPaid = credit.status === 'paid' || Boolean(credit.payout);
   const updated = await ReferralCredit.findOneAndUpdate(
@@ -103,7 +112,11 @@ export async function referrerTotals(shopId, now = new Date()) {
 // A payout was cancelled before it was sent: its credits go back to waiting
 // for the next run. Any reversal booked as the referrer's debt while they were
 // in the payout is moved back onto the credit itself.
-export async function releaseCreditsFromPayouts(payoutIds) {
+export function releaseCreditsFromPayouts(payoutIds) {
+  return inTransaction(() => releaseCredits(payoutIds));
+}
+
+async function releaseCredits(payoutIds) {
   const credits = await ReferralCredit.find({ payout: { $in: payoutIds }, status: 'held' });
   for (const c of credits) {
     const done = await ReferralCredit.findOneAndUpdate(

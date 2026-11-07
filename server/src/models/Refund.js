@@ -30,10 +30,18 @@ const refundSchema = new mongoose.Schema(
     sentAt: Date,
     flutterwaveRef: { type: String, trim: true, maxlength: 100 },
     sentNote: { type: String, trim: true, maxlength: 1000 },
+    // The admin page's submit: a repeat of the same request returns this refund
+    requestId: { type: String, maxlength: 100 },
+    sentRequestId: { type: String, maxlength: 100 },
   },
   { timestamps: true }
 );
 
 refundSchema.index({ status: 1, createdAt: 1 });
+// The same event can't be refunded twice: one refund per dispute and per order
+// flag, and one per admin request.
+refundSchema.index({ dispute: 1 }, { unique: true, partialFilterExpression: { dispute: { $type: 'objectId' } }, name: 'one_refund_per_dispute' });
+refundSchema.index({ order: 1, flag: 1 }, { unique: true, partialFilterExpression: { flag: { $type: 'objectId' } }, name: 'one_refund_per_flag' });
+refundSchema.index({ order: 1, requestId: 1 }, { unique: true, partialFilterExpression: { requestId: { $type: 'string' } }, name: 'one_refund_per_request' });
 
 export const Refund = mongoose.model('Refund', refundSchema);

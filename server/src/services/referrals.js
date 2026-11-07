@@ -1,3 +1,4 @@
+import { inTransaction } from '../config/transactions.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { Referral, Shop, ShopVerification, User } from '../models/index.js';
 import { decryptString } from '../utils/encryption.js';
@@ -67,13 +68,17 @@ export async function recordReferral(referrer, referredShop) {
   }
 }
 
-export async function cancelReferral(referredShopId, by, reason) {
-  const referral = await Referral.findOneAndUpdate(
-    { referredShop: referredShopId, status: 'active' },
-    { status: 'cancelled', cancelledAt: new Date(), cancelledBy: by, cancelReason: reason },
-    { returnDocument: 'after' }
-  );
-  if (!referral) throw new HttpError(409, 'There is no active referral for this shop.');
-  await reverseUnpaidCredits(referral._id); // decision 9.7: unpaid credits reversed, paid ones stay
-  return referral;
+// The referral's status and the reversal of its unpaid credits (with their
+// ledger entries) are saved together.
+export function cancelReferral(referredShopId, by, reason) {
+  return inTransaction(async () => {
+    const referral = await Referral.findOneAndUpdate(
+      { referredShop: referredShopId, status: 'active' },
+      { status: 'cancelled', cancelledAt: new Date(), cancelledBy: by, cancelReason: reason },
+      { returnDocument: 'after' }
+    );
+    if (!referral) throw new HttpError(409, 'There is no active referral for this shop.');
+    await reverseUnpaidCredits(referral._id); // decision 9.7: unpaid credits reversed, paid ones stay
+    return referral;
+  });
 }
