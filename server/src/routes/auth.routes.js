@@ -3,7 +3,7 @@ import { rateLimit } from 'express-rate-limit';
 import { login, logout, me, register, sendVerification, updateMe, verifyEmail } from '../controllers/auth.controller.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validateBody } from '../middleware/validate.js';
-import { loginSchema, registerSchema, updateMeSchema, verifyEmailSchema } from '../validators/auth.schemas.js';
+import { loginSchema, registerSchema, updateMeSchema } from '../validators/auth.schemas.js';
 
 export function authRoutes({ rateLimitPerWindow = 20, verifyEmailRateLimit = 3 } = {}) {
   const router = Router();
@@ -31,7 +31,9 @@ export function authRoutes({ rateLimitPerWindow = 20, verifyEmailRateLimit = 3 }
   });
 
   router.post('/register', limiter, validateBody(registerSchema), register);
-  router.post('/verify-email', limiter, validateBody(verifyEmailSchema), verifyEmail);
+  // No body validation here: the service checks the token and answers with a
+  // specific message (invalid, expired, already used), never a generic one.
+  router.post('/verify-email', limiter, verifyEmail);
   router.post('/verify-email/send', requireAuth, sendLimiter, sendVerification);
   router.post('/login', limiter, validateBody(loginSchema), login);
   router.post('/logout', logout);

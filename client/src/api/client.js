@@ -1,10 +1,12 @@
 const BASE_URL = (import.meta.env?.VITE_API_URL || 'http://localhost:5000/api').replace(/\/$/, '');
 
 export class ApiError extends Error {
-  constructor(status, message, fields = {}) {
+  constructor(status, message, fields = {}, code) {
     super(message);
     this.status = status;
     this.fields = fields;
+    // A short reason from the API when it sends one, e.g. "link_expired"
+    if (code) this.code = code;
   }
 }
 
@@ -29,7 +31,7 @@ async function send(path, { method = 'GET', body } = {}) {
   }
   if (!res.ok) {
     const data = await res.json().catch(() => null);
-    throw new ApiError(res.status, data?.error?.message || 'Something went wrong. Please try again.', data?.error?.fields);
+    throw new ApiError(res.status, data?.error?.message || 'Something went wrong. Please try again.', data?.error?.fields, data?.error?.code);
   }
   return res;
 }

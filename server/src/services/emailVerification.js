@@ -1,5 +1,4 @@
 import { randomBytes } from 'node:crypto';
-import mongoose from 'mongoose';
 import { env } from '../config/env.js';
 import { User } from '../models/index.js';
 import { HttpError } from '../utils/HttpError.js';
@@ -28,19 +27,50 @@ export async function sendVerificationEmail(user, mailer, now = new Date()) {
   return { sent: true };
 }
 
-const invalid = () => new HttpError(400, 'This link isn’t valid or has already been used. Sign in and send a new one.');
+// Each failure has its own message and code, so the page never shows a
+// generic "check the fields" error for a link.
+export const LINK_ERRORS = {
+  link_invalid: 'This link isn’t valid. It may be incomplete or changed: open the whole link from the email, or send a new one from the seller page.',
+  link_expired: 'This link has expired. Links work for 24 hours: send a new one from the seller page.',
+  link_used: 'This link has already been used.',
+};
+const linkError = (code) => new HttpError(400, LINK_ERRORS[code], undefined, { code });
 
-export async function verifyEmailToken(token, now = new Date()) {
-  const userId = String(token ?? '').split('.')[0];
-  if (!mongoose.isValidObjectId(userId)) throw invalid();
+// <24-hex user id>.<base64url secret>. Copy-and-paste leftovers are forgiven:
+// spaces or line breaks inside (a link wrapped in a terminal), surrounding
+// quotes or brackets, trailing punctuation, or the token still URL-encoded.
+const TOKEN = /^([0-9a-f]{24})\.([A-Za-z0-9_-]{20,128})$/;
+
+export function parseVerificationToken(raw) {
+  if (typeof raw !== 'string' || raw.length > 2000) return null;
+  let t = raw;
+  if (/%[0-9a-f]{2}/i.test(t)) {
+    try {
+      t = decodeURIComponent(t);
+    } catch {
+      return null;
+    }
+  }
+  t = t.replace(/\s+/g, '').replace(/^["'<(\[]+/, '').replace(/[.,;:!?"'>)\]]+$/, '');
+  const m = TOKEN.exec(t);
+  return m ? { token: t, userId: m[1] } : null;
+}
+
+export async function verifyEmailToken(raw, now = new Date()) {
+  const parsed = parseVerificationToken(raw);
+  if (!parsed) throw linkError('link_invalid');
+  const { token, userId } = parsed;
+  const h = hash(token);
   const user = await User.findOneAndUpdate(
-    { _id: userId, 'emailVerification.tokenHash': hash(token), 'emailVerification.expiresAt': { $gt: now } },
-    { $set: { emailVerified: true, emailVerifiedAt: now }, $unset: { emailVerification: 1 } },
+    { _id: userId, 'emailVerification.tokenHash': h, 'emailVerification.expiresAt': { $gt: now } },
+    // The used token's hash is kept, so opening the link again says "already used".
+    { $set: { emailVerified: true, emailVerifiedAt: now, emailVerification: { usedTokenHash: h, usedAt: now } } },
     { returnDocument: 'after' }
   );
   if (user) return user;
-  // Why it failed: expired, or wrong / already used.
-  const expired = await User.exists({ _id: userId, 'emailVerification.tokenHash': hash(token) });
-  if (expired) throw new HttpError(400, 'This link has expired. Sign in and send a new one.');
-  throw invalid();
+  // Why it failed: expired, already used, or not a link we sent (changed, or replaced by a newer one).
+  const current = await User.findById(userId).select('+emailVerification.tokenHash +emailVerification.usedTokenHash');
+  if (current?.emailVerification?.tokenHash === h) throw linkError('link_expired');
+  if (current?.emailVerification?.usedTokenHash === h) throw linkError('link_used');
+  throw linkError('link_invalid');
 }

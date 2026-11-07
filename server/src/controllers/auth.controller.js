@@ -80,6 +80,6 @@ export async function sendVerification(req, res) {
 
 // Opens a verification link. Works without being signed in.
 export async function verifyEmail(req, res) {
-  const user = await verifyEmailToken(req.body.token);
+  const user = await verifyEmailToken(req.body?.token);
   res.json({ verified: true, email: user.email });
 }

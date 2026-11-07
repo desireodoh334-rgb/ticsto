@@ -118,6 +118,59 @@ describe('email verification', () => {
     assert.equal((await request(app).post('/api/auth/verify-email').send({ token: newer })).status, 200);
   });
 
+  test('each bad link gets its own message and code, never the generic validation error', async () => {
+    const cookie = await signUp();
+    await request(app).post('/api/auth/verify-email/send').set('Cookie', cookie);
+    const token = tokenFrom(mailer.sent[0]);
+    assert.match(token, /^[0-9a-f]{24}\.[A-Za-z0-9_-]{43}$/, 'the real token format: id.secret, base64url');
+    const verify = (body) => request(app).post('/api/auth/verify-email').send(body);
+    const expectCode = async (body, code, message) => {
+      const res = await verify(body);
+      assert.equal(res.status, 400, JSON.stringify(body));
+      assert.equal(res.body.error.code, code, JSON.stringify(body));
+      assert.match(res.body.error.message, message);
+      assert.doesNotMatch(res.body.error.message, /highlighted fields/);
+      assert.equal(res.body.error.fields, undefined);
+    };
+
+    // Wrong or tampered: another secret, another user id, missing, too short, too long, not text.
+    const [id, secret] = token.split('.');
+    const flipped = secret.slice(0, -1) + (secret.at(-1) === 'A' ? 'B' : 'A');
+    for (const body of [{ token: `${id}.${flipped}` }, { token: `${'0'.repeat(24)}.${secret}` }, {}, { token: '' }, { token: 'short' }, { token: 'x'.repeat(5000) }, { token: 42 }, { token: `${id}` }]) {
+      await expectCode(body, 'link_invalid', /isn’t valid/);
+    }
+
+    // Expired: after 24 hours.
+    await User.updateOne({ email: validBuyer.email }, { 'emailVerification.expiresAt': new Date(Date.now() - 1000) });
+    await expectCode({ token }, 'link_expired', /expired/);
+    await User.updateOne({ email: validBuyer.email }, { 'emailVerification.expiresAt': new Date(Date.now() + 3600_000) });
+
+    // Valid, then already used.
+    assert.equal((await verify({ token })).status, 200);
+    assert.equal(await verified(), true);
+    await expectCode({ token }, 'link_used', /already been used/);
+  });
+
+  test('copy-and-paste leftovers around a real token still verify', async () => {
+    const variants = [(t) => `${t}.`, (t) => ` ${t} `, (t) => `${t.slice(0, 40)}\n${t.slice(40)}`, (t) => encodeURIComponent(t).replace('.', '%2E'), (t) => `<${t}>`];
+    for (const [i, variant] of variants.entries()) {
+      const email = `copy${i}@example.com`;
+      const cookie = await signUp(email);
+      await request(app).post('/api/auth/verify-email/send').set('Cookie', cookie);
+      const res = await request(app).post('/api/auth/verify-email').send({ token: variant(tokenFrom(mailer.sent.at(-1))) });
+      assert.equal(res.status, 200, `variant ${i}: ${JSON.stringify(res.body)}`);
+      assert.equal(await verified(email), true);
+    }
+  });
+
+  test('after the link: the seller page lets them apply', async () => {
+    const cookie = await signUp();
+    await request(app).post('/api/auth/verify-email/send').set('Cookie', cookie);
+    await request(app).post('/api/auth/verify-email').send({ token: tokenFrom(mailer.sent[0]) });
+    assert.equal((await request(app).get('/api/auth/me').set('Cookie', cookie)).body.user.emailVerified, true);
+    assert.equal((await apply(cookie)).status, 201);
+  });
+
   test('sending is rate limited per account and needs a sign-in', async () => {
     assert.equal((await request(app).post('/api/auth/verify-email/send')).status, 401);
     const cookie = await signUp();
