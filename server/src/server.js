@@ -20,6 +20,11 @@ if (!env.flutterwave.webhookHash) {
   console.warn('[payments] FLW_WEBHOOK_HASH not set: Flutterwave webhooks will be rejected.');
 }
 
+if (env.mail.provider === 'console') {
+  console.log('[mail] MAIL_PROVIDER=console: emails (e.g. verification links) are printed here, not sent.');
+}
+console.log(`[sms] Phone verification is ${env.phoneVerification ? `ON (SMS_PROVIDER=${env.sms.provider})` : 'off (PHONE_VERIFICATION=off): numbers are collected, not checked'}`);
+
 const missingImageVars = missingCloudinaryVars();
 if (missingImageVars.length) {
   console.warn(`[images] ${missingImageVars.join(', ')} not set in server/.env: product photo uploads will be refused until they are.`);

@@ -6,6 +6,7 @@ import { referrerTotals } from '../services/referralCredits.js';
 import { adminActionsFor, logAdminAction } from '../services/adminLog.js';
 import { getPrivate } from '../services/privateStorage.js';
 import { HttpError } from '../utils/HttpError.js';
+import { waiveNewSellerHold } from '../services/escrow.js';
 
 const EXTENSIONS = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' };
 
@@ -23,19 +24,19 @@ function adminListItem(shop) {
     status: shop.status,
     submittedAt: shop.submittedAt,
     reviewedAt: shop.reviewedAt,
-    owner: shop.owner && { id: shop.owner.id, name: shop.owner.name, email: shop.owner.email },
+    owner: shop.owner && { id: shop.owner.id, name: shop.owner.name, email: shop.owner.email, emailVerified: Boolean(shop.owner.emailVerified) },
   };
 }
 
 export async function listShops(req, res) {
   const status = SHOP_STATUSES.includes(req.query.status) ? req.query.status : 'pending';
   // Oldest first, so the queue is worked in order.
-  const shops = await Shop.find({ status }).sort({ submittedAt: 1 }).limit(200).populate('owner', 'name email');
+  const shops = await Shop.find({ status }).sort({ submittedAt: 1 }).limit(200).populate('owner', 'name email emailVerified');
   res.json({ status, shops: shops.map(adminListItem) });
 }
 
 export async function getShop(req, res) {
-  const shop = await Shop.findById(shopId(req)).populate('owner', 'name email').populate('reviewedBy', 'name');
+  const shop = await Shop.findById(shopId(req)).populate('owner', 'name email emailVerified').populate('reviewedBy', 'name');
   if (!shop) throw new HttpError(404, 'Shop not found.');
   const [verification, referral, referredCount, actions] = await Promise.all([
     ShopVerification.findOne({ shop: shop.id }),
@@ -72,6 +73,14 @@ export async function getShop(req, res) {
         accountName: shop.payout.accountName,
         accountLast4: shop.payout.accountLast4,
       },
+      // Seller trust checks: email always required before going live; the
+      // phone code only when PHONE_VERIFICATION=on.
+      checks: {
+        emailVerified: Boolean(shop.owner?.emailVerified),
+        phoneVerified: Boolean(verification?.phoneVerified),
+        phoneVerificationRequired: Boolean(req.app.locals.phoneVerification),
+      },
+      newSellerHold: shop.newSellerHoldWaived?.at ? { waived: true, at: shop.newSellerHoldWaived.at, reason: shop.newSellerHoldWaived.reason } : { waived: false },
       verification: verification && {
         legalName: verification.legalName,
         phone: verification.phone,
@@ -108,6 +117,13 @@ export async function getShopDocument(req, res) {
 }
 
 export async function approveShop(req, res) {
+  // A shop only goes live once its owner has confirmed their email (and their
+  // phone, when PHONE_VERIFICATION=on).
+  const pending = await Shop.findOne({ _id: shopId(req), status: 'pending' }).populate('owner', 'emailVerified');
+  if (pending && !pending.owner?.emailVerified) throw new HttpError(409, 'The seller hasn’t confirmed their email address yet. The shop can be approved once they have.');
+  if (pending && req.app.locals.phoneVerification && !(await ShopVerification.exists({ shop: pending._id, phoneVerified: true }))) {
+    throw new HttpError(409, 'The seller hasn’t verified their phone number yet. The shop can be approved once they have.');
+  }
   const shop = await Shop.findOneAndUpdate(
     { _id: shopId(req), status: 'pending' },
     { status: 'approved', reviewedBy: req.user.id, reviewedAt: new Date(), $unset: { rejectionReason: 1 } },
@@ -139,4 +155,10 @@ export async function cancelShopReferral(req, res) {
   const referral = await cancelReferral(shopId(req), req.user.id, req.body.reason);
   await logAdminAction(req.user, 'referral_cancelled', 'shop', referral.referredShop, { reason: req.body.reason, details: { code: referral.code } });
   res.json({ referral: { code: referral.code, status: referral.status, cancelledAt: referral.cancelledAt, cancelReason: referral.cancelReason } });
+}
+
+// Waives the new-seller escrow hold for one shop, with a reason (logged).
+export async function waiveNewSellerHoldForShop(req, res) {
+  const { shop, ordersShortened } = await waiveNewSellerHold(shopId(req), req.user, req.body.reason);
+  res.json({ newSellerHold: { waived: true, at: shop.newSellerHoldWaived.at, reason: shop.newSellerHoldWaived.reason }, ordersShortened });
 }

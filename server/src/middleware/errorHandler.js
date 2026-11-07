@@ -24,6 +24,7 @@ export function errorHandler(err, _req, res, _next) {
       // carry messages written for them.
       message: status >= 500 && !(err instanceof HttpError) ? SERVER_ERROR_MESSAGE : message,
       ...(err.fields && { fields: err.fields }),
+      ...(err instanceof HttpError && err.code && { code: err.code }),
       ...(err.quote && { quote: err.quote }),
     },
   });

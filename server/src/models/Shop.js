@@ -19,13 +19,16 @@ const payoutDetailsSchema = new mongoose.Schema(
     // sellers who typed a bank name before step 8: they pick from the list once.
     bankCode: { type: String, trim: true },
     // Payout account checks (decision 8.6):
-    //   unverified   name not checked yet (checked before the first payout)
+    //   unverified   new account: approved before the first payout if the names match
     //   verified     Flutterwave's account name matches the seller, or an admin approved it
     //   name_mismatch Flutterwave's name doesn't match: held for admin review
     //   changed      the seller changed the account: held until an admin approves it
     review: {
       status: { type: String, enum: ['unverified', 'verified', 'name_mismatch', 'changed'], default: 'unverified' },
       resolvedName: String, // the name Flutterwave has for the account
+      // How that name compares with the legal name on the seller's verified ID
+      // (utils/nameMatch.js). Admins only; partial/mismatch need a reason to approve.
+      nameMatch: { type: String, enum: ['match', 'partial', 'mismatch'] },
       checkedAt: Date,
       approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
       approvedAt: Date,
@@ -65,6 +68,14 @@ const shopSchema = new mongoose.Schema(
 
     // null = use the category rate, then the default in config/business.js
     commissionRateOverride: { type: Number, min: 0, max: 1, default: null },
+
+    // An admin waived the new-seller escrow hold for this shop (with a reason,
+    // also in the admin action log).
+    newSellerHoldWaived: {
+      at: Date,
+      by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      reason: { type: String, trim: true, maxlength: 1000 },
+    },
 
     ratingAvg: { type: Number, min: 0, max: 5, default: 0 },
     ratingCount: { type: Number, min: 0, default: 0 },

@@ -258,3 +258,29 @@
 .card p {
   margin-top: 0;
 }
+
+/* Small status label, e.g. the payout account name check */
+.badge {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border: 1px solid currentColor;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badgeGood {
+  color: var(--color-success);
+  background: var(--color-success-bg);
+}
+
+.badgeWarn {
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+}
+
+.badgeBad {
+  color: var(--color-error);
+  background: var(--color-error-bg);
+}

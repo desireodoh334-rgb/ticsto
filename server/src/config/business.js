@@ -72,6 +72,12 @@ export const business = Object.freeze({
   // Days after the seller marks an order shipped before escrow auto-releases.
   escrowDays: readNumber('ESCROW_DAYS', 14, { min: 1 }),
 
+  // New-seller hold: a shop's orders shipped while it has fewer than
+  // NEW_SELLER_ORDER_COUNT completed orders get NEW_SELLER_EXTRA_ESCROW_DAYS
+  // added to the automatic release. Copied onto each order when it ships.
+  newSellerOrderCount: readNumber('NEW_SELLER_ORDER_COUNT', 3, { min: 0 }),
+  newSellerExtraEscrowDays: readNumber('NEW_SELLER_EXTRA_ESCROW_DAYS', 7, { min: 0, max: 90 }),
+
   // Hours after the buyer confirms delivery during which they can still
   // report a problem; the seller is paid when this window ends.
   confirmationDisputeHours: readNumber('CONFIRMATION_DISPUTE_HOURS', 48, { min: 1, max: 720 }),

@@ -17,6 +17,14 @@ const userSchema = new mongoose.Schema(
 
     addresses: [addressSchema],
     emailVerified: { type: Boolean, default: false },
+    emailVerifiedAt: Date,
+    // The one verification link currently valid (services/emailVerification.js):
+    // only a keyed hash of the token is stored, never the token itself.
+    emailVerification: {
+      tokenHash: { type: String, select: false },
+      expiresAt: Date,
+      sentAt: Date,
+    },
     isActive: { type: Boolean, default: true },
 
     // Sign-in tokens carry this number; raising it signs the user out

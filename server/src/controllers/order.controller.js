@@ -34,6 +34,8 @@ function sellerOrderView(o) {
     deliveredAt: o.deliveredAt,
     confirmationDisputeHours: business.confirmationDisputeHours,
     escrow: { status: o.escrow.status, autoReleaseAt: o.escrow.autoReleaseAt, releasedAt: o.escrow.releasedAt, releaseReason: o.escrow.releaseReason },
+    // Extra days added to the automatic release because the shop is new
+    newSellerHoldDays: o.escrow.newSellerHoldDays || 0,
     refundHold: unresolved(o, 'refund_needed'),
     // After a refund: what the seller keeps (refund + commission + net = total)
     settlement: o.settlement?.sellerNetMinor != null ? { refundMinor: o.settlement.refundMinor, commissionMinor: o.settlement.commissionMinor, sellerNetMinor: o.settlement.sellerNetMinor } : null,
@@ -93,6 +95,7 @@ export function adminOrderView(o) {
       status: escrow.status ?? 'pending',
       heldAt: escrow.heldAt,
       autoReleaseAt: escrow.autoReleaseAt,
+      newSellerHoldDays: escrow.newSellerHoldDays || 0,
       frozenAt: escrow.frozenAt,
       releasedAt: escrow.releasedAt,
       releaseReason: escrow.releaseReason,

@@ -15,3 +15,4 @@ export { Refund } from './Refund.js';
 export { ReferralCredit } from './ReferralCredit.js';
 export { Post } from './Post.js';
 export { ListingReport } from './ListingReport.js';
+export { Migration } from './Migration.js';

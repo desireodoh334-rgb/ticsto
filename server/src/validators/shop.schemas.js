@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { business } from '../config/business.js';
 import { PAYOUT_METHODS } from '../models/Shop.js';
 import { dollarsToCents } from './product.schemas.js';
+import { NIGERIAN_PHONE_MESSAGE, normalizeNigerianPhone } from '../utils/phone.js';
 
 const text = (label, max, { required = true } = {}) => {
   const base = z.string().trim().max(max, `${label} must be ${max} characters or fewer.`);
@@ -14,10 +15,11 @@ export const applicationSchema = z
     shopName: text('Business name', 80).refine((v) => /[a-z0-9]/i.test(v), 'Business name needs at least one letter or number.'),
     description: text('Description', 2000, { required: false }),
     legalName: text('Your full name', 120),
+    // Nigerian sellers: +234 or 0 followed by 10 digits, saved as +234XXXXXXXXXX (below).
     phone: z
       .string({ error: 'Enter your phone number.' })
       .trim()
-      .regex(/^\+?[0-9 ()-]{6,30}$/, 'Enter a valid phone number, e.g. +234 801 234 5678.'),
+      .regex(/^\+?[0-9 ().-]{6,30}$/, 'Enter a valid phone number, e.g. +234 801 234 5678.'),
     addressLine1: text('Street address', 200),
     addressLine2: text('Address line 2', 200, { required: false }),
     city: text('City', 100),
@@ -53,12 +55,14 @@ export const applicationSchema = z
       .transform((v) => v || undefined),
   })
   .superRefine((data, ctx) => {
+    if (data.country === 'NG' && !normalizeNigerianPhone(data.phone)) ctx.addIssue({ code: 'custom', path: ['phone'], message: NIGERIAN_PHONE_MESSAGE });
     if (!data.bankCode && !data.payoutProvider) ctx.addIssue({ code: 'custom', path: ['bankCode'], message: 'Choose your bank from the list.' });
     // Nigerian bank accounts (NUBAN) are exactly 10 digits.
     if (data.country === 'NG' && data.payoutMethod === 'bank' && data.payoutAccountNumber.length !== 10) {
       ctx.addIssue({ code: 'custom', path: ['payoutAccountNumber'], message: 'Nigerian bank account numbers have 10 digits.' });
     }
-  });
+  })
+  .transform((data) => (data.country === 'NG' ? { ...data, phone: normalizeNigerianPhone(data.phone) } : data));
 
 export const rejectSchema = z.object({
   reason: z
@@ -84,4 +88,8 @@ export const shippingSchema = z.object({
     .pipe(z.string().regex(/^\d{1,5}(\.\d{1,2})?$/, 'Enter a shipping fee in US dollars, e.g. 5.00 (0 for free shipping).'))
     .transform(dollarsToCents)
     .refine((c) => c <= 100_000, 'Shipping fee must be $1,000 or less.'),
+});
+
+export const phoneCodeSchema = z.object({
+  code: z.string({ error: 'Enter the 6-digit code.' }).trim().regex(/^\d{6}$/, 'Enter the 6-digit code.'),
 });

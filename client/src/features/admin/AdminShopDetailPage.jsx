@@ -65,10 +65,17 @@ export default function AdminShopDetailPage() {
             <dd>
               {shop.owner?.name} ({shop.owner?.email})
             </dd>
+            <dt>Email verified</dt>
+            <dd>{shop.checks?.emailVerified ? 'Yes' : 'No: the shop can’t be approved until the seller confirms their email'}</dd>
             <dt>Full name (as on ID)</dt>
             <dd>{v?.legalName}</dd>
             <dt>Phone</dt>
             <dd>{v?.phone}</dd>
+            <dt>Phone verified</dt>
+            <dd>
+              {shop.checks?.phoneVerified ? 'Yes' : 'No'}
+              {!shop.checks?.phoneVerified && (shop.checks?.phoneVerificationRequired ? ': needed before approval' : ' (phone checks are off, so this doesn’t block approval)')}
+            </dd>
             <dt>Address</dt>
             <dd>
               {[a?.line1, a?.line2, a?.city, a?.region, a?.postalCode, countryName(a?.country)].filter(Boolean).join(', ')}
@@ -128,6 +135,28 @@ export default function AdminShopDetailPage() {
               hint="Its products disappear and it can’t take new orders. Money owed stays owed, payouts stop. The seller can still ship orders already paid."
               onDone={() => load()}
             />
+          )}
+        </section>
+      )}
+
+      {shop.status === 'approved' && (
+        <section className={styles.review} aria-labelledby="new-seller-hold">
+          <h2 id="new-seller-hold">New-seller hold</h2>
+          {shop.newSellerHold?.waived ? (
+            <p>
+              Waived {new Date(shop.newSellerHold.at).toLocaleString()}: {shop.newSellerHold.reason}
+            </p>
+          ) : (
+            <>
+              <p className={styles.muted}>Until this shop has completed a few orders, orders it ships wait a few extra days before the payment is released automatically.</p>
+              <ReasonAction
+                path={`/admin/shops/${shop.id}/new-seller-hold/waive`}
+                label="Waive the hold for this shop"
+                busyLabel="Waiving…"
+                hint="Orders it ships from now on, and those shipped but not yet delivered, use the normal escrow days."
+                onDone={() => load()}
+              />
+            </>
           )}
         </section>
       )}

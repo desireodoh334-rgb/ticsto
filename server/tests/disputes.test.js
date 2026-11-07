@@ -41,6 +41,8 @@ async function paidOrder() {
     slug: 'alpha',
     country: 'NG',
     status: 'approved',
+    // Established shop: the normal escrow timer (the new-seller hold has its own tests).
+    newSellerHoldWaived: { at: new Date(), reason: 'Established shop (test setup)' },
     shippingFeeUsdCents: 500,
     payout: { currency: 'NGN', method: 'bank', provider: 'Access Bank', bankCode: '044', accountName: 'Alpha', accountLast4: '1111', review: { status: 'verified' } },
   });

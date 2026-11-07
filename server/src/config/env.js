@@ -48,6 +48,16 @@ export const env = Object.freeze({
   // Seller payouts (Flutterwave Transfers, test mode only). Off unless set to
   // "true": runs can be created and reviewed, but nothing is sent.
   payoutsEnabled: process.env.PAYOUTS_ENABLED === 'true',
+  // Email (services/mailer): "console" prints messages in the server terminal
+  // (development). resend, brevo and smtp are recognised but not connected yet.
+  mail: {
+    provider: (process.env.MAIL_PROVIDER || 'console').toLowerCase(),
+    from: process.env.MAIL_FROM || 'TICSTO <no-reply@ticsto.local>',
+  },
+  // Seller phone numbers: collected always; SMS code verification only when
+  // PHONE_VERIFICATION=on (services/sms; "console" prints the code).
+  phoneVerification: (process.env.PHONE_VERIFICATION || 'off').toLowerCase() === 'on',
+  sms: { provider: (process.env.SMS_PROVIDER || 'console').toLowerCase() },
 });
 
 export const TEST_TRANSFER_SUFFIX = /^_(PMCK|ST_F)(DU_\d{1,3})?$/;

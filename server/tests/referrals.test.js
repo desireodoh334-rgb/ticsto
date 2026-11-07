@@ -28,7 +28,9 @@ after(stopDb);
 beforeEach(clearDb);
 
 async function signUp(email, extra = {}) {
-  return sessionCookie(await request(app).post('/api/auth/register').send({ ...validBuyer, email, ...extra }));
+  const res = await request(app).post('/api/auth/register').send({ ...validBuyer, email, ...extra });
+  await User.updateOne({ email }, { emailVerified: true }); // applying needs a confirmed email
+  return sessionCookie(res);
 }
 let adminCookie;
 async function admin() {

@@ -1,7 +1,8 @@
 import { business } from '../config/business.js';
 import { inTransaction } from '../config/transactions.js';
-import { Dispute, Order } from '../models/index.js';
+import { Dispute, Order, Shop } from '../models/index.js';
 import { HttpError } from '../utils/HttpError.js';
+import { logAdminAction } from './adminLog.js';
 import { recordRelease } from './ledger.js';
 import { creditReferral } from './referralCredits.js';
 import { plural } from '../utils/plural.js';
@@ -21,15 +22,29 @@ const DAY_MS = 24 * HOUR_MS;
 const RELEASABLE = ['shipped', 'delivered'];
 const UNRESOLVED_REFUND = { $elemMatch: { type: 'refund_needed', resolvedAt: null } };
 
+// How many extra escrow days an order shipped now gets: the new-seller hold,
+// while the shop has fewer than NEW_SELLER_ORDER_COUNT completed orders and
+// no admin has waived it.
+export async function newSellerHoldDays(shopId) {
+  const days = business.newSellerExtraEscrowDays;
+  if (!days || !business.newSellerOrderCount) return 0;
+  const shop = await Shop.findById(shopId, { newSellerHoldWaived: 1 });
+  if (shop?.newSellerHoldWaived?.at) return 0;
+  const completed = await Order.countDocuments({ shop: shopId, status: 'completed' });
+  return completed < business.newSellerOrderCount ? days : 0;
+}
+
 export async function markShipped(orderId, shopId, { note } = {}, by) {
   const now = new Date();
+  const holdDays = await newSellerHoldDays(shopId);
   const order = await Order.findOneAndUpdate(
     { _id: orderId, shop: shopId, status: 'paid', 'escrow.status': 'held', flags: { $not: UNRESOLVED_REFUND } },
     {
       $set: {
         status: 'shipped',
         shippedAt: now,
-        'escrow.autoReleaseAt': new Date(now.getTime() + business.escrowDays * DAY_MS),
+        'escrow.autoReleaseAt': new Date(now.getTime() + (business.escrowDays + holdDays) * DAY_MS),
+        ...(holdDays && { 'escrow.newSellerHoldDays': holdDays }),
         ...(note && { 'tracking.note': note }),
       },
       $push: { statusHistory: { status: 'shipped', at: now, by, ...(note && { note }) } },
@@ -131,4 +146,32 @@ export async function openDispute(orderId, buyerId, { reason, description }) {
   const dispute = await Dispute.create({ order: order._id, buyer: buyerId, shop: order.shop, reason, description, sellerRespondBy: new Date(now.getTime() + 3 * DAY_MS) });
   console.warn(`[orders] DISPUTE opened for order ${order.orderNumber}: escrow frozen`);
   return { order, dispute };
+}
+
+// An admin waives the new-seller hold for one shop: later shipments get the
+// normal escrow days, and orders shipped with the hold (not yet delivered or
+// released) drop the extra days. Logged with the reason.
+export async function waiveNewSellerHold(shopId, admin, reason) {
+  const by = admin._id ?? admin;
+  return inTransaction(async () => {
+    const shop = await Shop.findOneAndUpdate(
+      { _id: shopId, 'newSellerHoldWaived.at': null },
+      { $set: { newSellerHoldWaived: { at: new Date(), by, reason } } },
+      { returnDocument: 'after' }
+    );
+    if (!shop) {
+      if (!(await Shop.exists({ _id: shopId }))) throw new HttpError(404, 'Shop not found.');
+      throw new HttpError(409, 'The new-seller hold is already waived for this shop.');
+    }
+    const res = await Order.updateMany({ shop: shop._id, status: 'shipped', 'escrow.status': 'held', 'escrow.newSellerHoldDays': { $gt: 0 } }, [
+      {
+        $set: {
+          'escrow.autoReleaseAt': { $subtract: ['$escrow.autoReleaseAt', { $multiply: ['$escrow.newSellerHoldDays', DAY_MS] }] },
+          'escrow.newSellerHoldDays': 0,
+        },
+      },
+    ], { updatePipeline: true });
+    await logAdminAction(admin, 'new_seller_hold_waived', 'shop', shop._id, { reason, details: { ordersShortened: res.modifiedCount } });
+    return { shop, ordersShortened: res.modifiedCount };
+  });
 }

@@ -17,10 +17,13 @@ const PAYOUT_LABELS = {
   unknown: 'Being checked',
 };
 
+// Never show the name on the ID or at the bank: only that they don't match.
+export const NAME_MISMATCH_TEXT = 'The account name doesn’t match your verified ID. Use an account in your own name.';
+
 const REVIEW_TEXT = {
   unverified: 'We check the account name with your bank before your first payout.',
   verified: 'Checked. Payouts go to this account.',
-  name_mismatch: 'The name your bank has for this account doesn’t match the name on your application. Payouts are on hold until TICSTO reviews it.',
+  name_mismatch: 'The account name doesn’t match your verified ID. Use an account in your own name.',
   changed: 'You changed your payout account. Payouts are on hold until TICSTO approves the change.',
 };
 
@@ -127,7 +130,7 @@ export default function SellerPayoutsPage() {
                 {account.accountName}, ending {account.accountLast4}
               </dd>
             </dl>
-            <p className={styles.note}>{REVIEW_TEXT[account.review] ?? ''}</p>
+            <p className={styles.note}>{account.nameMatches === false ? NAME_MISMATCH_TEXT : REVIEW_TEXT[account.review] ?? ''}</p>
             <button type="button" className="btn btn-secondary" onClick={() => setEditing(true)}>
               Change payout account
             </button>

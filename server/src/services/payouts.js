@@ -75,7 +75,7 @@ async function holdReason(shop, amountMinor, flutterwave) {
   if (review === 'changed') return 'account_review';
   if (review === 'name_mismatch') return 'name_mismatch';
   if (review === 'unverified') {
-    const result = await checkAccountName(shop, flutterwave);
+    const result = await checkAccountName(shop, flutterwave, { beforePayout: true });
     if (result === 'name_mismatch') return 'name_mismatch';
     if (result !== 'verified') return 'name_check_failed';
   }

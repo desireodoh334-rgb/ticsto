@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { migratePayoutRunIndexes } from '../models/PayoutRun.js';
+import { runMigrations } from '../migrations/index.js';
 import { env } from './env.js';
 import { detectTransactionSupport } from './transactions.js';
 
@@ -22,6 +23,7 @@ export async function connectDB(uri) {
     console.log(`[db] Connected to MongoDB (${mongoose.connection.name})`);
     await checkTransactions();
     await migratePayoutRunIndexes().catch((err) => console.error(`[db] Payout run index update failed: ${err.message}`));
+    await runMigrations().catch((err) => console.error(`[db] Data migration failed: ${err.message}`));
   } catch (err) {
     if (stopping) return;
     console.error(`[db] Could not connect to MongoDB: ${err.message}`);

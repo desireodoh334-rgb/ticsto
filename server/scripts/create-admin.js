@@ -28,6 +28,8 @@ async function main() {
       const confirm = await ask(`${existing.email} exists as a ${existing.role}. Make them an admin? (yes/no): `);
       if (confirm.toLowerCase() !== 'yes') fail('Cancelled. Nothing changed.');
       existing.role = 'admin';
+      existing.emailVerified = true;
+      existing.emailVerifiedAt ??= new Date();
       await existing.save();
       console.log(`${existing.email} is now an admin. Their password is unchanged.`);
     }
@@ -49,6 +51,8 @@ async function main() {
     country: parsed.data.country,
     passwordHash: await hashPassword(parsed.data.password),
     role: 'admin',
+    emailVerified: true, // created by hand on the server
+    emailVerifiedAt: new Date(),
   });
   console.log(`Admin account created for ${parsed.data.email}. Sign in at ${env.clientUrl}/login`);
 }

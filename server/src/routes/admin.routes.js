@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { approveShop, cancelShopReferral, getShop, getShopDocument, listShops, rejectShop } from '../controllers/adminShop.controller.js';
+import { approveShop, cancelShopReferral, getShop, getShopDocument, listShops, rejectShop, waiveNewSellerHoldForShop } from '../controllers/adminShop.controller.js';
 import {
   approveProduct,
   getProductForReview,
@@ -31,6 +31,7 @@ router.post('/shops/:id/reject', validateBody(rejectSchema), rejectShop);
 router.post('/shops/:id/referral/cancel', validateBody(cancelReferralSchema), cancelShopReferral);
 router.post('/shops/:id/suspend', validateBody(reasonSchema), suspend);
 router.post('/shops/:id/reinstate', validateBody(reasonSchema), reinstate);
+router.post('/shops/:id/new-seller-hold/waive', validateBody(reasonSchema), waiveNewSellerHoldForShop);
 
 router.get('/users', listUsers);
 router.get('/users/:id', getUser);

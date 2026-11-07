@@ -92,7 +92,12 @@ const escrowSchema = new mongoose.Schema(
     status: { type: String, enum: ESCROW_STATUSES, default: 'pending' },
     heldAt: Date,
     // Set when the seller marks the order shipped: shippedAt + ESCROW_DAYS
+    // (+ the new-seller hold days, if any)
     autoReleaseAt: Date,
+    // New-seller hold: extra days added to the automatic release when the
+    // order shipped (NEW_SELLER_EXTRA_ESCROW_DAYS at that time). Stored so a
+    // later config change never alters it. Absent/0 = no hold.
+    newSellerHoldDays: { type: Number, min: 0 },
     frozenAt: Date, // a dispute was opened; nothing is released until it's resolved (step 9)
     releasedAt: Date,
     releaseReason: { type: String, enum: ESCROW_RELEASE_REASONS },

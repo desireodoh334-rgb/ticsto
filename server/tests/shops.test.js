@@ -40,6 +40,7 @@ beforeEach(clearDb);
 
 async function signUp(email = validBuyer.email) {
   const res = await request(app).post('/api/auth/register').send({ ...validBuyer, email });
+  await User.updateOne({ email }, { emailVerified: true }); // applying needs a confirmed email
   return sessionCookie(res);
 }
 

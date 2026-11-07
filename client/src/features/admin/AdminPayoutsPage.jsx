@@ -17,6 +17,57 @@ export const PAYOUT_LABELS = {
   cancelled: 'Cancelled',
 };
 const REVIEW_REASONS = { name_mismatch: 'Account name doesn’t match the seller', changed: 'Seller changed the account' };
+// The bank's account name compared with the legal name on the seller's ID.
+const NAME_MATCH = {
+  match: { label: 'Name matches ID', className: styles.badgeGood },
+  partial: { label: 'Partial name match', className: styles.badgeWarn },
+  mismatch: { label: 'Name doesn’t match ID', className: styles.badgeBad },
+};
+
+export function NameMatchBadge({ result }) {
+  const m = NAME_MATCH[result];
+  if (!m) return <span className={styles.muted}>Not checked yet</span>;
+  return <span className={`${styles.badge} ${m.className}`}>{m.label}</span>;
+}
+
+// Approve button; when the names don't fully match, a typed reason first.
+function ApproveAccount({ account, busy, act, state }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const path = `/admin/shops/${account.shop.id}/payout-account/approve`;
+  const mine = state.key === account.shop.id;
+  if (!account.needsReason) {
+    return (
+      <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => act(account.shop.id, path)}>
+        Approve account
+      </button>
+    );
+  }
+  if (!open) {
+    return (
+      <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setOpen(true)}>
+        Approve with a reason
+      </button>
+    );
+  }
+  return (
+    <form
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        act(account.shop.id, path, { reason });
+      }}
+    >
+      <Field label="Why approve it anyway?" as="textarea" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} error={mine ? state.fields?.reason : undefined} />
+      <button type="submit" className="btn btn-primary" disabled={busy}>
+        Approve account
+      </button>{' '}
+      <button type="button" className="btn btn-secondary" onClick={() => setOpen(false)}>
+        Cancel
+      </button>
+    </form>
+  );
+}
 
 export function SwitchNotice({ enabled }) {
   return enabled ? (
@@ -111,6 +162,7 @@ export default function AdminPayoutsPage() {
 
       <section aria-labelledby="accounts">
         <h2 id="accounts">Payout accounts to review</h2>
+        {action.error && !action.fields && <Alert variant="error" title={action.error} />}
         {accounts.length === 0 ? (
           <p className={styles.empty}>None.</p>
         ) : (
@@ -121,7 +173,7 @@ export default function AdminPayoutsPage() {
                   <th scope="col">Shop</th>
                   <th scope="col">Why</th>
                   <th scope="col">Account</th>
-                  <th scope="col">Name at the bank</th>
+                  <th scope="col">Name check</th>
                   <th scope="col">
                     <span className="visually-hidden">Action</span>
                   </th>
@@ -139,11 +191,15 @@ export default function AdminPayoutsPage() {
                       <br />
                       <span className={styles.muted}>Given as {a.accountName}</span>
                     </td>
-                    <td>{a.resolvedName || '—'}</td>
                     <td>
-                      <button type="button" className="btn btn-secondary" disabled={!!action.busy} onClick={() => act(a.shop.id, `/admin/shops/${a.shop.id}/payout-account/approve`)}>
-                        Approve account
-                      </button>
+                      <NameMatchBadge result={a.nameMatch} />
+                      <br />
+                      <span className={styles.muted}>At the bank: {a.resolvedName || '—'}</span>
+                      <br />
+                      <span className={styles.muted}>On the ID: {a.idName || '—'}</span>
+                    </td>
+                    <td>
+                      <ApproveAccount account={a} busy={!!action.busy} act={act} state={action} />
                     </td>
                   </tr>
                 ))}
@@ -151,7 +207,7 @@ export default function AdminPayoutsPage() {
             </table>
           </div>
         )}
-        <p className={styles.muted}>Check the name at the bank against the seller’s ID (open the shop) before approving.</p>
+        <p className={styles.muted}>Check the name at the bank against the seller’s ID (open the shop) before approving. A partial or mismatched name needs a reason, which goes to the admin action log.</p>
       </section>
 
       <section aria-labelledby="attention">
