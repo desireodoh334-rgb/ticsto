@@ -24,6 +24,9 @@ const userSchema = new mongoose.Schema(
       tokenHash: { type: String, select: false },
       expiresAt: Date,
       sentAt: Date,
+      // The link that was used, so opening it again can say "already used"
+      usedTokenHash: { type: String, select: false },
+      usedAt: Date,
     },
     isActive: { type: Boolean, default: true },
 
