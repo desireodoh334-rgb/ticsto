@@ -16,6 +16,7 @@ export const ACTION_LABELS = {
   payout_retried: 'Payout retried',
   payout_settled: 'Payout settled',
   payout_account_approved: 'Payout account approved',
+  payout_account_unchecked_approval: 'Approved without name check',
   new_seller_hold_waived: 'New-seller hold waived',
   dispute_decided: 'Dispute decided',
   refund_sent: 'Refund sent',

@@ -27,8 +27,9 @@ const payoutDetailsSchema = new mongoose.Schema(
       status: { type: String, enum: ['unverified', 'verified', 'name_mismatch', 'changed'], default: 'unverified' },
       resolvedName: String, // the name Flutterwave has for the account
       // How that name compares with the legal name on the seller's verified ID
-      // (utils/nameMatch.js). Admins only; partial/mismatch need a reason to approve.
-      nameMatch: { type: String, enum: ['match', 'partial', 'mismatch'] },
+      // (utils/nameMatch.js). Admins only; anything but match needs a reason to approve.
+      // unchecked = no name came back from the bank; never treated as a match.
+      nameMatch: { type: String, enum: ['match', 'partial', 'mismatch', 'unchecked'] },
       checkedAt: Date,
       approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
       approvedAt: Date,

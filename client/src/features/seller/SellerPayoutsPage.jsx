@@ -19,6 +19,14 @@ const PAYOUT_LABELS = {
 
 // Never show the name on the ID or at the bank: only that they don't match.
 export const NAME_MISMATCH_TEXT = 'The account name doesn’t match your verified ID. Use an account in your own name.';
+export const NAME_UNCHECKED_TEXT = 'We couldn’t confirm the account name yet. We’ll review it.';
+
+function reviewText(account) {
+  if (account.review === 'verified') return REVIEW_TEXT.verified;
+  if (account.nameCheck === 'mismatch' || account.nameMatches === false) return NAME_MISMATCH_TEXT;
+  if (account.nameCheck === 'unchecked') return NAME_UNCHECKED_TEXT;
+  return REVIEW_TEXT[account.review] ?? '';
+}
 
 const REVIEW_TEXT = {
   unverified: 'We check the account name with your bank before your first payout.',
@@ -130,7 +138,7 @@ export default function SellerPayoutsPage() {
                 {account.accountName}, ending {account.accountLast4}
               </dd>
             </dl>
-            <p className={styles.note}>{account.nameMatches === false ? NAME_MISMATCH_TEXT : REVIEW_TEXT[account.review] ?? ''}</p>
+            <p className={styles.note}>{reviewText(account)}</p>
             <button type="button" className="btn btn-secondary" onClick={() => setEditing(true)}>
               Change payout account
             </button>
