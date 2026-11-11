@@ -373,6 +373,10 @@ Pages not built yet show a `PageShell` saying which roadmap step builds them.
 
 **New-seller hold.** When a shop with fewer than `NEW_SELLER_ORDER_COUNT` (3) completed orders marks an order shipped, `NEW_SELLER_EXTRA_ESCROW_DAYS` (7) are added to that order's automatic release, and the days are stored on the order, so later config changes don't alter it. The buyer confirming delivery (then the 48-hour window) and disputes work as before. The seller sees "Your first orders are held a little longer. This helps protect buyers." with the release date; admin order details show "New seller hold". On the admin shop page the hold can be waived for one shop with a reason (logged); orders already shipped with the hold, not yet delivered, drop the extra days.
 
+## Security
+
+See [SECURITY-REVIEW.md](SECURITY-REVIEW.md) for the pre-launch review: what was checked, what was fixed, and the follow-up list. Rate limits: 1000 API requests per IP per 15 minutes; login 10 per IP and 5 failed sign-ins per account per 15 minutes; register 10 per IP per hour; verification links 10 per IP per 15 minutes; resend 3 per account per hour. The seller's legal ID name, ID documents and payout account numbers are stored encrypted (AES-256-GCM, `DATA_ENCRYPTION_KEY`).
+
 ## Business rules (config)
 
 Set in `server/.env`, with defaults in `server/src/config/business.js`:
@@ -386,6 +390,7 @@ Set in `server/.env`, with defaults in `server/src/config/business.js`:
 | `NEW_SELLER_ORDER_COUNT` | `3` | New-seller hold: applies while a shop has fewer completed orders than this. |
 | `NEW_SELLER_EXTRA_ESCROW_DAYS` | `7` | New-seller hold: days added to the automatic release, stored on each order at shipping. |
 | `MAIL_PROVIDER` | `console` | Email: `console` prints messages in the server terminal; `resend`, `brevo`, `smtp` are accepted but not connected yet. `MAIL_FROM` sets the sender. |
+| `TRUST_PROXY` | (none) | Proxy hops to trust for the visitor's IP behind a host's proxy (usually `1` in production), so rate limits count real visitors. |
 | `PHONE_VERIFICATION` | `off` | `on` requires the seller's SMS code before their shop can be approved. `SMS_PROVIDER` (default `console`) sends it. |
 
 Key decisions:

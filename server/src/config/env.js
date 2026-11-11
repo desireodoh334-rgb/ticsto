@@ -58,7 +58,19 @@ export const env = Object.freeze({
   // PHONE_VERIFICATION=on (services/sms; "console" prints the code).
   phoneVerification: (process.env.PHONE_VERIFICATION || 'off').toLowerCase() === 'on',
   sms: { provider: (process.env.SMS_PROVIDER || 'console').toLowerCase() },
+  // Behind a reverse proxy or load balancer (most hosts), the number of proxy
+  // hops to trust for the client's IP (usually 1). Without it, rate limits
+  // count every visitor as the proxy. Unset = no proxy.
+  trustProxy: parseTrustProxy(process.env.TRUST_PROXY),
 });
+
+function parseTrustProxy(raw) {
+  if (raw === undefined || raw === '' || raw === 'false') return false;
+  if (raw === 'true') return 1;
+  const n = Number(raw);
+  if (Number.isInteger(n) && n >= 0 && n <= 10) return n;
+  throw new Error(`Invalid TRUST_PROXY: "${raw}" (expected a number of proxy hops, e.g. 1)`);
+}
 
 export const TEST_TRANSFER_SUFFIX = /^_(PMCK|ST_F)(DU_\d{1,3})?$/;
 

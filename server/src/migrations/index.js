@@ -1,4 +1,5 @@
-import { AdminAction, Migration, Shop, User } from '../models/index.js';
+import { AdminAction, Migration, Shop, ShopVerification, User } from '../models/index.js';
+import { encryptString } from '../utils/encryption.js';
 
 // One-time data changes, run when the server connects to the database. Each
 // runs once (recorded in the migrations collection) and is safe to run again.
@@ -58,7 +59,26 @@ export async function flagUncheckedPayoutApprovals(now = new Date()) {
   return flagged;
 }
 
+// The legal name on seller IDs used to be stored as plain text (and copied
+// into the address). Encrypts each remaining one and removes the plain copies.
+// Safe to run any number of times: only plain-text names are touched, and
+// each update only applies if the name is still the one that was read.
+export async function encryptLegalNames() {
+  const plain = await ShopVerification.collection.find({ legalName: { $type: 'string' } }, { projection: { legalName: 1 } }).toArray();
+  let done = 0;
+  for (const v of plain) {
+    const res = await ShopVerification.collection.updateOne(
+      { _id: v._id, legalName: v.legalName },
+      { $set: { legalNameEncrypted: encryptString(v.legalName.trim()) }, $unset: { legalName: '', 'address.fullName': '' } }
+    );
+    done += res.modifiedCount;
+  }
+  if (done) console.log(`[migrations] Encrypted the ID name of ${done} seller(s).`);
+  return done;
+}
+
 export async function runMigrations() {
+  await encryptLegalNames();
   await markExistingAccountsVerified();
   await flagUncheckedPayoutApprovals();
 }

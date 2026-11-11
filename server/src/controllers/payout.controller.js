@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { business } from '../config/business.js';
-import { Payout, PayoutRun, Shop, ShopVerification } from '../models/index.js';
+import { legalNameOf, Payout, PayoutRun, Shop, ShopVerification } from '../models/index.js';
 import { bankList } from '../services/banks.js';
 import { ACCOUNTS_TO_REVIEW, approvalNeedsReason, approvePayoutAccount, nameCheckResult, recheckPayoutAccount, setPayoutAccount } from '../services/payoutAccount.js';
 import { referrerTotals } from '../services/referralCredits.js';
@@ -97,8 +97,8 @@ export async function listPayoutRuns(req, res) {
     Payout.find({ status: { $in: ['failed', 'unknown'] } }).sort({ updatedAt: -1 }).limit(100).populate('shop', 'name slug'),
     Shop.find(ACCOUNTS_TO_REVIEW, { name: 1, slug: 1, payout: 1 }).limit(100),
   ]);
-  const verifications = await ShopVerification.find({ shop: { $in: accounts.map((s) => s._id) } }, { shop: 1, legalName: 1 });
-  const idNames = new Map(verifications.map((v) => [String(v.shop), v.legalName]));
+  const verifications = await ShopVerification.find({ shop: { $in: accounts.map((s) => s._id) } }, { shop: 1, legalName: 1, legalNameEncrypted: 1 });
+  const idNames = new Map(verifications.map((v) => [String(v.shop), legalNameOf(v)]));
   res.json({
     enabled: Boolean(req.app.locals.payoutsEnabled),
     minimumMinor: business.payoutMinimumMinor,

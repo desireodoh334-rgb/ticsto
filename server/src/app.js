@@ -21,6 +21,7 @@ import { createMailer } from './services/mailer/index.js';
 import { createSms } from './services/sms/index.js';
 import { loadUser } from './middleware/auth.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
+import { globalLimiter, securityHeaders } from './middleware/security.js';
 
 export function createApp({
   authRateLimit,
@@ -28,6 +29,9 @@ export function createApp({
   checkoutRateLimit,
   verifyEmailRateLimit,
   phoneCodeRateLimit,
+  globalRateLimit,
+  loginFailuresPerAccount,
+  trustProxy = env.trustProxy,
   imageStore = cloudinaryStore,
   flutterwave = flutterwaveClient,
   payoutsEnabled = env.payoutsEnabled,
@@ -44,14 +48,18 @@ export function createApp({
   app.locals.phoneVerification = phoneVerification; // PHONE_VERIFICATION=on: SMS code needed before a shop goes live
 
   app.disable('x-powered-by');
+  // The client's real IP behind a proxy (TRUST_PROXY), for rate limits.
+  app.set('trust proxy', trustProxy);
+  app.use(securityHeaders);
   // credentials: the browser sends the session cookie to the API.
   app.use(cors({ origin: env.clientUrl, credentials: true }));
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   app.use(loadUser);
+  app.use('/api', globalLimiter(globalRateLimit));
 
   app.use('/api/health', healthRoutes);
-  app.use('/api/auth', authRoutes({ rateLimitPerWindow: authRateLimit, verifyEmailRateLimit }));
+  app.use('/api/auth', authRoutes({ rateLimitPerWindow: authRateLimit, verifyEmailRateLimit, loginFailuresPerAccount }));
   app.use('/api/shops', shopRoutes({ applyRateLimit, phoneCodeRateLimit }));
   app.use('/api/products', productRoutes);
   app.use('/api/seller/products', sellerProductRoutes);

@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { SHOP_STATUSES } from '../models/Shop.js';
-import { Referral, Shop, ShopVerification, User } from '../models/index.js';
+import { legalNameOf, Referral, Shop, ShopVerification, User } from '../models/index.js';
 import { cancelReferral, ensureReferralCode } from '../services/referrals.js';
 import { referrerTotals } from '../services/referralCredits.js';
 import { adminActionsFor, logAdminAction } from '../services/adminLog.js';
@@ -82,7 +82,7 @@ export async function getShop(req, res) {
       },
       newSellerHold: shop.newSellerHoldWaived?.at ? { waived: true, at: shop.newSellerHoldWaived.at, reason: shop.newSellerHoldWaived.reason } : { waived: false },
       verification: verification && {
-        legalName: verification.legalName,
+        legalName: legalNameOf(verification),
         phone: verification.phone,
         address: verification.address,
         // Metadata only; the file is fetched from the document endpoint.

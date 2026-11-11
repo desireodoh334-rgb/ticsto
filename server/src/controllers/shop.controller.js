@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { business, PAYOUT_CURRENCIES } from '../config/business.js';
-import { Referral, Shop, ShopVerification } from '../models/index.js';
+import { legalNameOf, Referral, Shop, ShopVerification } from '../models/index.js';
 import { findBank } from '../services/banks.js';
 import { checkReferralCode, ensureReferralCode, payoutAccountHash, recordReferral } from '../services/referrals.js';
 import { putPrivate, removePrivate } from '../services/privateStorage.js';
@@ -56,7 +56,7 @@ function ownerView(shop, verification, referral, { phoneVerificationOn = false }
       review: shop.payout.review?.status ?? 'unverified',
     },
     application: verification && {
-      legalName: verification.legalName,
+      legalName: legalNameOf(verification), // the seller's own application
       phone: verification.phone,
       phoneVerified: Boolean(verification.phoneVerified),
       address: verification.address,
@@ -178,12 +178,12 @@ export async function submitApplication(req, res) {
     },
   };
   const verificationFields = {
-    legalName: data.legalName,
+    legalNameEncrypted: encryptString(data.legalName),
     phone: data.phone,
-    // A new number has to be verified again.
-    ...(previous?.phone !== data.phone && { phoneVerified: false, $unset: { phoneVerifiedAt: 1, phoneCode: 1 } }),
+    // A new number has to be verified again. Any old plain-text name goes.
+    ...(previous?.phone !== data.phone && { phoneVerified: false }),
+    $unset: { legalName: 1, ...(previous?.phone !== data.phone && { phoneVerifiedAt: 1, phoneCode: 1 }) },
     address: {
-      fullName: data.legalName,
       phone: data.phone,
       line1: data.addressLine1,
       line2: data.addressLine2 || undefined,

@@ -4,6 +4,7 @@ import { getMeta, getMyShop, getPublicShopBySlug, sendMyPhoneCode, submitApplica
 import { requireApprovedShop, requireAuth, requireRole } from '../middleware/auth.js';
 import { uploadFiles } from '../middleware/upload.js';
 import { validateBody } from '../middleware/validate.js';
+import { limiter } from '../middleware/security.js';
 import { Shop } from '../models/index.js';
 import { applicationSchema, phoneCodeSchema, shippingSchema } from '../validators/shop.schemas.js';
 
@@ -49,7 +50,9 @@ export function shopRoutes({ applyRateLimit = 10, phoneCodeRateLimit = 5 } = {})
     handler: (_req, res) => res.status(429).json({ error: { message: 'We’ve sent several codes already. Please try again in an hour.' } }),
   });
   router.post('/mine/phone/send-code', requireAuth, codeLimiter, sendMyPhoneCode);
-  router.post('/mine/phone/verify', requireAuth, validateBody(phoneCodeSchema), verifyMyPhone);
+  // Entering codes: each code allows 5 tries; this caps tries across codes too.
+  const verifyCodeLimiter = limiter({ windowMs: 15 * 60 * 1000, limit: Math.max(10, phoneCodeRateLimit * 2), key: (req) => `user:${req.user.id}`, message: 'Too many tries. Please wait 15 minutes.' });
+  router.post('/mine/phone/verify', requireAuth, verifyCodeLimiter, validateBody(phoneCodeSchema), verifyMyPhone);
   router.patch('/mine/shipping', requireRole('seller'), requireApprovedShop, validateBody(shippingSchema), updateShipping);
   router.get('/:slug', getPublicShopBySlug);
 
