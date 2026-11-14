@@ -25,3 +25,4 @@ Thumbs.db
 
 # Private seller documents (ID, business registration). Never commit.
 private-uploads/
+backups/

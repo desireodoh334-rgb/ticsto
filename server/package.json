@@ -12,7 +12,8 @@
     "reset-password": "node scripts/reset-password.js",
     "check:escrow": "node scripts/check-escrow.js",
     "test": "node --test --test-concurrency=1",
-    "seed:categories": "node scripts/seed-categories.js"
+    "seed:categories": "node scripts/seed-categories.js",
+    "backup": "node scripts/backup.js"
   },
   "engines": {
     "node": ">=20"
